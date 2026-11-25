@@ -1,0 +1,1300 @@
+# FRASIL's screens, for review, the manual and the README: tools/screens.sh
+keysstay 1
+nogrid 1
+setp 214 1
+setp 216 0
+setp 217 0
+setp 224 0
+master 3000
+wait 1500
+shot screen-logo.png
+# a chord in D minor, some voices
+tap SEL
+turn K2 2
+turn K3 2
+tap HOME
+tapkey 9 90
+wait 1500
+tapkey 2 80
+wait 6000
+shot screen-play.png
+# pressing into the top chord
+key 9 down 90 90
+wait 1200
+shot screen-pressure.png
+key 9 up
+wait 400
+# a hand turned: TIMBRE large over the river
+turn ALGO 6
+wait 120
+shot screen-overlay.png
+wait 1200
+# GENERATIVE FX (FX's first page): a little SPARKLE and BLUR
+tap FX
+turn K2 40
+turn K3 30
+wait 300
+shot screen-genfx.png
+turn K2 -40
+turn K3 -30
+# an edit page: CLOUD
+tap FX
+wait 300
+shot screen-cloud.png
+# the harmony page
+tap SEL
+wait 300
+shot screen-harmony.png
+# LFO 1: a slow sine on FILTER, TIMBRE, GLINT's LEVEL and BASS's FILTER (the targets in their track's colours), its
+# targets, then its own page; then off again
+tap LFO
+turn K2 10
+turn K3 90
+tap LFO
+turn K1 9
+turn K2 1
+turn K3 25
+turn K4 31
+wait 900
+shot screen-lfo-targets.png
+tap LFO
+tap LFO
+tap LFO
+tap LFO
+tap LFO
+wait 1300
+shot screen-lfo.png
+turn K2 -10
+turn K3 -90
+tap LFO
+turn K1 -9
+turn K2 -1
+turn K3 -25
+turn K4 -31
+wait 300
+# GLINT: the keys to it (SELECT), GLINT I (ARP's first), PLAYS on ARP; its arpeggiator page (after GLINT DELAY),
+# two keys held on the play page (HOME has the keys on DRONE: SELECT to GLINT again)
+turn SELECT 1
+wait 1500
+wait 80
+gopage 9
+nudge 123 1
+wait 80
+wait 200
+shot screen-glint-params.png
+wait 80
+gopage 10
+wait 80
+gopage 11
+wait 80
+gopage 12
+wait 80
+setp 123 1
+wait 30
+gopage 13
+turn K2 2
+wait 200
+shot screen-glint-arp.png
+tap HOME
+setp 166 0
+turn SELECT 1
+wait 1500
+key 18 down 110
+key 22 down 100
+wait 700
+shot screen-glints.png
+key 18 up
+key 22 up
+# the sequencer on (GLINT I's PLAYS), sixteen steps written (GLINT SEQ: REC twice, STEP, an accent on each beat), then
+# playing
+wait 80
+gopage 9
+nudge 123 1
+wait 80
+wait 80
+gopage 10
+wait 80
+gopage 11
+wait 80
+gopage 12
+wait 80
+gopage 15
+tap REC
+tap REC
+tapkey 9 115
+spin K1 1
+tapkey 13 80
+spin K1 1
+tapkey 16 80
+spin K1 1
+tapkey 20 80
+spin K1 1
+tapkey 16 115
+spin K1 1
+tapkey 13 80
+spin K1 1
+tapkey 18 80
+spin K1 1
+tapkey 22 80
+spin K1 1
+tapkey 9 115
+spin K1 1
+tapkey 11 80
+spin K1 1
+tapkey 16 80
+spin K1 1
+tapkey 13 80
+spin K1 1
+tapkey 20 115
+spin K1 1
+tapkey 18 80
+spin K1 1
+tapkey 16 80
+spin K1 1
+tapkey 11 80
+tap REC
+spin K1 -15
+wait 2600
+shot screen-glint-seq.png
+tap HOME
+setp 166 0
+wait 80
+setp 166 1
+gopage 9
+nudge 123 -1
+wait 80
+tap HOME
+setp 166 0
+wait 300
+# BASS: SELECT all the way (HOME has the keys on DRONE), a deep D under the drones; its page (SEQ)
+turn SELECT 2
+wait 200
+tapkey 9 100
+wait 2500
+shot screen-bass.png
+wait 80
+gopage 17
+wait 300
+shot screen-bass-page.png
+# its sequence, PLAYS on SEQ (SEQ three times more: BASS SEQ, once more: II): RATE 1/8 (K2), back on BASS SEQ, REC twice:
+# STEP. K3 what the next key writes: D three steps; A one; C and D two; a step left a CUT; F two; G one; A four
+nudge 177 2
+wait 160
+wait 80
+gopage 18
+wait 80
+gopage 19
+wait 80
+gopage 45
+wait 80
+gopage 44
+spin K3 1
+wait 80
+gopage 49
+wait 80
+gopage 50
+wait 80
+gopage 17
+wait 80
+gopage 18
+wait 80
+gopage 19
+wait 80
+gopage 45
+tap REC
+wait 200
+tap REC
+wait 200
+tapkey 9
+wait 200
+spin K3 2
+wait 200
+spin K1 3
+wait 200
+tapkey 16
+wait 200
+spin K3 -2
+wait 200
+spin K1 1
+wait 200
+tapkey 7
+wait 200
+spin K3 1
+wait 200
+spin K1 2
+wait 200
+tapkey 9
+wait 200
+spin K3 1
+wait 200
+spin K3 -1
+wait 200
+spin K1 2
+wait 200
+spin K1 1
+wait 200
+tapkey 12
+wait 200
+spin K3 1
+wait 200
+spin K3 -1
+wait 200
+spin K1 2
+wait 200
+tapkey 14
+wait 200
+spin K3 -1
+wait 200
+spin K1 1
+wait 200
+tapkey 16
+wait 200
+spin K3 3
+wait 200
+tap REC
+wait 200
+spin K1 -7
+wait 80
+gopage 44
+tap PLAY
+wait 400
+tap PLAY
+wait 80
+gopage 49
+wait 80
+gopage 50
+wait 80
+gopage 17
+wait 80
+gopage 18
+wait 80
+gopage 19
+wait 80
+gopage 45
+wait 2460
+shot screen-bass-seq.png
+# PLAYS on KEYS again (BASS I), the D held as before
+wait 80
+gopage 44
+wait 80
+gopage 49
+wait 80
+gopage 50
+wait 80
+gopage 17
+nudge 177 -2
+wait 160
+tapkey 9 100
+wait 300
+tap HOME
+setp 166 0
+turn SELECT -2
+wait 1500
+# freeze: FX held (or CLOUD's K4)
+press FX
+wait 500
+release FX
+wait 1500
+shot screen-freeze.png
+press FX
+wait 500
+release FX
+wait 1500
+# scenes
+wait 80
+gopage 43
+turn K1 2
+wait 300
+shot screen-scenes.png
+tap HOME
+tap GLO
+wait 300
+shot screen-global.png
+# the mixer: HOME, HOME again; again, the logo; and again, the river
+tap HOME
+tap HOME
+tap HOME
+wait 600
+shot screen-mixer.png
+# MASTER FILTER (FX's fifth): a low pass on the drones and GLINT; LOFI TAPE (its sixth): on, saturated, wobbling;
+# MASTER EQ (GLO's fourth): LOUD. Off again after
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+wait 30
+expect page 33
+turn K1 1
+turn K2 -40
+turn K3 60
+turn K4 4
+wait 2500
+shot screen-filter.png
+tap FX
+wait 30
+expect page 34
+turn K1 1
+turn K2 30
+turn K3 40
+wait 2500
+shot screen-tape.png
+# MEDIA (K1, card #99): VINYL, the record turning, its arm; AM, the radio's dial; then TAPE again
+turn K1 1
+expect p142 2
+wait 2500
+shot screen-vinyl.png
+turn K1 1
+expect p142 3
+wait 2500
+shot screen-am.png
+turn K1 -2
+expect p142 1
+# LOFI TAPE II (the next page, only while TAPE is on): TAPE SPEED, TONE, NOISE, DROPOUT; round again to LOFI TAPE
+tap FX
+wait 30
+expect page 62
+turn K2 -20
+turn K3 40
+turn K4 50
+wait 2500
+shot screen-tape2.png
+turn K2 20
+turn K3 -40
+turn K4 -50
+# TAPE SPEED (K1): x0.25 (0) .. x1.00 (64) .. x2.00 (127); a quick turn (detents 10 ms apart: four steps each) stops at x1.00 as
+# it passes it, the next detent goes on
+turn K1 -20 10
+expect p227 0
+wait 300
+turn K1 1
+expect p227 1
+turn K1 17 10
+expect p227 64
+turn K1 1 10
+expect p227 68
+turn K1 -1 10
+expect p227 64
+expect semistag 0
+expect toneword 0
+wait 300
+# a slow detent a hundredth (engine/params.c tape_oct: x0.48 .. x1.58), x0.99, x0.98 (engine/tests/api.c their texts);
+# landed on a half-tone, the tones between the reels (-1.5 over TONES at x0.84: three half-tones down), between them
+# nothing
+turn K1 -1 200
+expect p227 63
+turn K1 -1 200
+expect p227 62
+wait 100
+expect semistag 0
+turn K1 -14 200
+expect p227 48
+wait 100
+expect semistag -3
+expect toneword 2
+shot screen-tapespeed.png
+turn K1 -1 200
+wait 100
+expect semistag 0
+expect toneword 0
+# x0.50 an octave down (14: -6 TONES), a tone down (53, x0.89: -1 TONE), half a tone (58, x0.94: -0.5 TONES), x1.50
+# the fifth (114: +3.5 TONES; x1.49 beside it not), the ends two octaves down (0, x0.25) and one up (127, x2.00);
+# x1.00 nothing
+setp 227 14
+wait 300
+expect semistag -12
+expect toneword 2
+shot screen-tapespeed-half.png
+setp 227 53
+wait 300
+expect semistag -2
+expect toneword 1
+shot screen-tapespeed-tone.png
+setp 227 58
+wait 100
+expect semistag -1
+expect toneword 2
+setp 227 114
+wait 300
+expect semistag 7
+expect toneword 2
+shot screen-tapespeed-fifth.png
+setp 227 113
+wait 100
+expect semistag 0
+setp 227 0
+wait 100
+expect semistag -24
+setp 227 127
+wait 100
+expect semistag 12
+setp 227 64
+wait 100
+expect semistag 0
+expect toneword 0
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+wait 30
+expect page 34
+turn K1 -1
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+wait 30
+expect page 33
+turn K1 -1
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+wait 30
+expect page 40
+turn K1 7
+wait 2500
+shot screen-eq.png
+turn K1 -7
+tap HOME
+tap HOME
+tap HOME
+press HOME
+wait 500
+release HOME
+turn SELECT -1
+wait 100
+shot screen-help-1.png
+turn SELECT 1
+wait 100
+shot screen-help-2.png
+turn SELECT -1
+wait 100
+turn SELECT 2
+wait 100
+shot screen-help-3.png
+turn SELECT 1
+wait 100
+shot screen-help-4.png
+turn SELECT 1
+wait 100
+shot screen-help-5.png
+tap HOME
+# the envelopes. BASS ADSR (the keys on BASS, SEQ three times): DECAY 210 MS, SUSTAIN 41, a held D waiting at the end
+# of the plateau. GLINT ADSR (the keys on GLINT, ARP three times) on WARM LEAD (GLINT I's PRESET 16): two glints held
+# on its DECAY, one let go on its RELEASE
+press PLAY
+wait 650
+release PLAY
+wait 1500
+turn SELECT 2
+wait 100
+wait 80
+gopage 17
+wait 80
+gopage 18
+wait 80
+gopage 19
+spin K2 -8
+wait 30
+spin K3 -75
+wait 30
+tapkey 9 100
+wait 2600
+shot screen-bass-adsr.png
+tapkey 9
+wait 1500
+setp 166 1
+wait 80
+wait 100
+wait 80
+gopage 9
+turn K1 8
+wait 30
+wait 80
+gopage 10
+wait 80
+gopage 11
+wait 1200
+key 10 down 100 0
+wait 60
+key 14 down 100 0
+wait 500
+key 17 down 100 0
+wait 700
+key 10 up
+wait 150
+shot screen-glint-adsr.png
+key 14 up
+key 17 up
+wait 300
+# 3.0's pages
+press PLAY
+wait 800
+release PLAY
+wait 2000
+tap HOME
+wait 30
+# EDIT on each track
+setp 166 0
+gopage 1
+wait 300
+shot screen-drone-tone.png
+setp 166 1
+gopage 9
+wait 300
+shot screen-glint-i.png
+gopage 10
+wait 300
+shot screen-glint-ii.png
+setp 166 2
+gopage 17
+wait 300
+shot screen-bass-i.png
+gopage 18
+wait 300
+shot screen-bass-ii.png
+# ARP: OFF, ON, ARP II; NOT AVAILABLE FOR DRONE
+setp 166 1
+setp 123 0
+gopage 13
+wait 300
+shot screen-arp-off.png
+turn K1 1
+key 9 down 90
+wait 80
+key 12 down 90
+wait 80
+key 16 down 90
+wait 500
+shot screen-arp-on.png
+gopage 52
+wait 300
+shot screen-arp-ii.png
+key 9 up
+key 12 up
+key 16 up
+wait 100
+setp 123 2
+wait 30
+gopage 13
+wait 200
+turn K1 1
+wait 100
+shot screen-arp-seq-off.png
+setp 123 0
+wait 300
+setp 166 0
+gopage 57
+wait 1800
+shot screen-noarp.png
+# SEQ: GLINT's steps
+setp 166 1
+setp 123 2
+gopage 14
+wait 1800
+shot screen-seq-i.png
+gopage 16
+wait 300
+shot screen-seq-iii.png
+setp 123 0
+# the drone's sequence
+setp 166 0
+gopage 54
+wait 300
+shot screen-drone-seq-off.png
+turn K1 1
+wait 30
+gopage 55
+tap REC
+tap REC
+wait 30
+key 9 down 90
+key 13 down 90
+key 16 down 90
+wait 60
+key 9 up
+key 13 up
+key 16 up
+wait 60
+spin K1 1
+key 11 down 90
+key 16 down 90
+key 19 down 90
+wait 60
+key 11 up
+key 16 up
+key 19 up
+wait 60
+spin K1 1
+key 7 down 90
+key 14 down 90
+wait 60
+key 7 up
+key 14 up
+wait 60
+tap REC
+wait 1500
+spin K1 -1
+wait 300
+shot screen-drone-seq-ii.png
+gopage 54
+wait 200
+shot screen-drone-seq.png
+gopage 56
+wait 200
+shot screen-drone-seq-iii.png
+setp 224 1
+setp 197 0
+setp 123 0
+setp 177 0
+press PLAY
+wait 800
+release PLAY
+wait 500
+gopage 55
+tap REC
+wait 1100
+shot screen-count-in.png
+tap REC
+tap REC
+wait 1500
+setp 197 0
+setp 224 0
+gopage 0
+wait 200
+# KEYS, each track
+setp 214 0
+setp 216 1
+setp 217 1
+setp 34 2
+wait 1500
+tap HOME
+wait 300
+shot screen-keys.png
+turn SELECT 1
+wait 1300
+shot screen-keys-glint.png
+# (GLINT's keys have no LATCH, card #143: the waits its three turns took kept, so the later shots' time stays)
+wait 2360
+turn K1 -1
+wait 1300
+shot screen-keys-glint-hold.png
+turn K1 1
+wait 380
+turn SELECT 1
+wait 1000
+shot screen-keys-bass.png
+turn SELECT -2
+wait 30
+# GLO > RECORD
+gopage 59
+wait 300
+shot screen-record.png
+# the grid of names, both pages; BASS's, GLINT's in their colours
+gopage 0
+wait 30
+nogrid 0
+turn PRESET 6
+wait 100
+shot screen-grid.png
+turn PRESET 18
+wait 100
+shot screen-grid-2.png
+tap FX
+wait 1000
+wait 1500
+turn SELECT 1
+wait 30
+turn PRESET 5
+wait 100
+shot screen-grid-glint.png
+tap FX
+wait 1000
+wait 1500
+turn SELECT 1
+wait 30
+turn PRESET 3
+wait 100
+shot screen-grid-bass.png
+tap FX
+wait 1000
+wait 1500
+turn SELECT -2
+wait 30
+gopage 28
+wait 30
+turn K2 2
+wait 100
+shot screen-grid-scale.png
+wait 1500
+gopage 23
+wait 30
+turn K1 12
+wait 100
+shot screen-grid-lfo.png
+tap FX
+wait 1000
+gopage 0
+wait 30
+# SAVE's steps
+tap SAVE
+wait 300
+shot screen-save.png
+turn K1 -1
+wait 200
+shot screen-save-load.png
+turn K1 1
+wait 100
+tap SAVE
+wait 300
+shot screen-save-what.png
+turn K1 2
+wait 200
+shot screen-save-what-preset.png
+tap SEL
+wait 300
+shot screen-save-name.png
+tap FX
+tap FX
+tap FX
+wait 200
+gopage 43
+wait 300
+shot screen-scenes-3.png
+gopage 0
+# the header while a key plays a chord (KEYS' NOTES on CHORD): CHORD . GLINT on GLINT I (ARP on); CHORD . BASS on
+# BASS I, its arpeggio on (the bass plays chords only through it)
+setp 166 1
+setp 215 1
+setp 216 1
+setp 123 1
+gopage 9
+wait 300
+shot screen-head-chord-glint.png
+setp 166 2
+setp 219 1
+setp 220 1
+setp 177 1
+gopage 17
+wait 300
+shot screen-head-chord-bass.png
+setp 177 0
+setp 220 0
+setp 166 0
+gopage 0
+wait 100
+# REC over GLINT's sequence playing: SEQ II's LIVE view (SEQ LENGTH, RATE, UNDO TAKE), the header LIVE
+setp 166 1
+setp 123 2
+wait 300
+tap PLAY
+wait 1500
+tap REC
+wait 1600
+shot screen-seq-live.png
+# the header's battery (#125): the divider's reading (battery N, plat_battery; -1 none) as a level along a Li-ion
+# cell's curve (APP_BATT_RAW_4V2: 651 at 4.20 V). None until a reading; the first one drawn at once, the next ones
+# smoothed (about half a minute), the level drawn moving 2 % at least; green, yellow at 30 % and under, red at 10 %
+# and under, back only 3 % past the line; a PERFORM page's HELLO answered with a BATTERY too. Its shots
+# (battery-*.png, not the manual's): 100, 60, 29, 10 and 5 % on the play page, INVERT and DARK; GLINT's, BASS's,
+# HELP's, the grid's, SAVE's and NAME IT's headers. The screensaver OFF (the readings' minutes)
+setp 226 0
+tap REC
+wait 300
+tap PLAY
+wait 300
+setp 123 0
+setp 166 0
+gopage 0
+wait 1100
+expect battpct -1
+pfhello 0
+expect pfbatt 127
+battery 651
+wait 1100
+expect battpct 100
+expect battzone 0
+expect battmv 4200
+pfhello 0
+expect pfbatt 100
+pfbye
+shot battery-invert-100.png
+battery -1
+wait 1100
+expect battpct -1
+battery 601
+wait 1100
+expect battpct 60
+expect battzone 0
+shot battery-invert-60.png
+# past its first ten seconds, a sudden drop (a load) moves it slowly: a second later, the same level drawn; then it
+# gets there
+wait 10000
+battery 575
+wait 1100
+expect battpct 60
+wait 200000
+expect battpct <33
+expect battzone 1
+# its first ten seconds quicker: a drop then is followed within seconds
+battery -1
+wait 1100
+battery 601
+wait 1100
+expect battpct 60
+battery 575
+wait 4000
+expect battpct <50
+battery -1
+wait 1100
+battery 575
+wait 1100
+expect battpct 29
+expect battzone 1
+shot battery-invert-29.png
+# yellow until 3 % past its line: 31 % still yellow, 33 % green
+battery 577
+wait 200000
+expect battpct 31
+expect battzone 1
+battery 579
+wait 200000
+expect battpct 33
+expect battzone 0
+battery -1
+wait 1100
+battery 558
+wait 1100
+expect battpct 10
+expect battzone 2
+shot battery-invert-10.png
+# red until 3 % past its line: 12 % still red, 14 % yellow
+battery 561
+wait 200000
+expect battpct 12
+expect battzone 2
+battery 563
+wait 200000
+expect battpct 14
+expect battzone 1
+battery -1
+wait 1100
+battery 546
+wait 1100
+expect battpct 5
+expect battzone 2
+shot battery-invert-5.png
+# the other headers at 60 %: GLINT's, BASS's, HELP's, the grid's, SAVE's (its red), NAME IT's
+battery -1
+wait 1100
+battery 601
+wait 1100
+setp 166 1
+wait 300
+shot battery-invert-glint.png
+setp 166 2
+wait 300
+shot battery-invert-bass.png
+setp 166 0
+wait 300
+press HOME
+wait 500
+release HOME
+wait 100
+shot battery-invert-help.png
+tap HOME
+wait 300
+turn PRESET 6
+wait 100
+shot battery-invert-grid.png
+tap FX
+wait 2500
+tap SAVE
+wait 300
+tap SAVE
+wait 300
+shot battery-invert-save.png
+tap SEL
+wait 300
+shot battery-invert-name.png
+tap FX
+tap FX
+tap FX
+wait 200
+gopage 0
+wait 300
+# the same in DARK
+gopage 47
+wait 100
+turn K4 1
+wait 100
+expect headdark 1
+gopage 0
+wait 300
+shot battery-dark-60.png
+battery -1
+wait 1100
+battery 651
+wait 1100
+shot battery-dark-100.png
+battery -1
+wait 1100
+battery 575
+wait 1100
+shot battery-dark-29.png
+battery -1
+wait 1100
+battery 558
+wait 1100
+shot battery-dark-10.png
+battery -1
+wait 1100
+battery 546
+wait 1100
+shot battery-dark-5.png
+battery -1
+wait 1100
+battery 575
+wait 1100
+setp 166 1
+wait 300
+shot battery-dark-glint.png
+setp 166 2
+wait 300
+shot battery-dark-bass.png
+setp 166 0
+wait 300
+press HOME
+wait 500
+release HOME
+wait 100
+shot battery-dark-help.png
+tap HOME
+wait 300
+turn PRESET 6
+wait 100
+shot battery-dark-grid.png
+tap FX
+wait 2500
+tap SAVE
+wait 300
+tap SAVE
+wait 300
+shot battery-dark-save.png
+tap SEL
+wait 300
+shot battery-dark-name.png
+tap FX
+tap FX
+tap FX
+wait 200
+gopage 0
+wait 300
+# none again: no battery drawn
+battery -1
+wait 1100
+expect battpct -1
+shot battery-dark-none.png
+# the LEAD (card #153, Learn's GETTING STARTED): the play page with the LEAD selected (its rose header), LEAD III
+# (MODE MONO), the LEAD's presets' grid (PRESETS turned on the LEAD)
+battery -1
+gopage 0
+setp 166 3
+wait 1300
+shot screen-lead.png
+gopage 69
+wait 1300
+shot screen-lead-iii.png
+gopage 0
+wait 300
+turn PRESET 1
+wait 300
+shot screen-lead-presets.png
+tap FX
+wait 2500
+# the LEAD's other pages, for the guide's LEAD and the manual: LEAD II, LEAD DELAY, LEAD ADSR, LEAD FILTER, ARP on the
+# LEAD (NOT AVAILABLE FOR LEAD); then, the DRONE selected again, CLOUD III, its K4 the cloud's LEVEL (the MIXER's K4
+# the LEAD's)
+gopage 64
+wait 300
+shot screen-lead-ii.png
+gopage 65
+wait 300
+shot screen-lead-delay.png
+gopage 66
+wait 300
+shot screen-lead-adsr.png
+gopage 70
+wait 300
+shot screen-lead-filter.png
+gopage 67
+wait 300
+shot screen-lead-noarp.png
+gopage 0
+wait 300
+setp 166 0
+wait 300
+gopage 32
+wait 300
+shot screen-cloud-iii.png
+gopage 0
+wait 300
+# MIDI (card #164): a chord on the DRONE, then SELECT one past LEAD: the header violet, the drones on under it, TRACK
+# MIDI, CHANNEL 1, RETURN 100 %; MIDI OUT (EDIT), three keys held, pressed in more and less; its ARP (card #169), a chord
+# latched, stepping; its SEQ II, four steps written on STEP, playing; C turned: RETURN large; GLO's MIDI II, CLOCK OUT;
+# the DRONE again. Last (card #172, the shots before as they were): MIXER while the computer's audio comes back, RETURN
+# its fifth fader; MIDI ARP II, a chord latched, GATE 30 %, SWING 58 %
+battery -1
+gopage 0
+tapkey 9 90
+wait 300
+turn SELECT 4
+wait 1500
+shot screen-midi.png
+gopage 71
+key 7 down 112 75
+key 11 down 86 35
+key 14 down 64 5
+wait 700
+shot screen-midi-out.png
+key 7 up
+key 11 up
+key 14 up
+wait 300
+gopage 73
+wait 30
+turn K1 1
+wait 30
+key 7 down 100
+key 11 down 100
+key 14 down 100
+key 16 down 100
+wait 100
+key 7 up
+key 11 up
+key 14 up
+key 16 up
+wait 900
+shot screen-midi-arp.png
+turn K1 -1
+wait 300
+gopage 74
+wait 30
+turn K1 1
+turn K2 -8
+wait 30
+tap REC
+tap REC
+wait 30
+tapkey 7 110
+tapkey 11 90
+tap SEQ
+wait 30
+tap SEQ
+tap SEQ
+wait 30
+tapkey 14 90
+tapkey 9 90
+tapkey 12 110
+tapkey 16 90
+tapkey 14 90
+tapkey 11 90
+tap REC
+wait 30
+tap PLAY
+wait 1650
+shot screen-midi-seq.png
+tap PLAY
+wait 300
+gopage 0
+wait 1500
+spin ALGO -28
+wait 120
+shot screen-midi-return.png
+spin ALGO 28
+wait 1500
+gopage 78
+wait 30
+turn K1 1
+wait 300
+shot screen-midi-clock.png
+turn K1 -1
+wait 30
+gopage 0
+turn SELECT -4
+wait 300
+usbplay 9000
+gopage 42
+wait 600
+shot screen-mixer-return.png
+usbplay off
+wait 2100
+gopage 0
+wait 300
+turn SELECT 4
+wait 30
+gopage 73
+wait 30
+turn K1 1
+wait 30
+key 7 down 100
+key 11 down 100
+key 14 down 100
+key 16 down 100
+wait 100
+key 7 up
+key 11 up
+key 14 up
+key 16 up
+wait 300
+tap ARP
+wait 30
+spin K3 -20
+spin K4 8
+wait 900
+shot screen-midi-arp-ii.png
+spin K3 20
+spin K4 -8
+gopage 73
+wait 30
+turn K1 -1
+wait 30
+gopage 0
+turn SELECT -4
+wait 300
+# KEYS on MIDI (card #194): HARMONY ON, NOTES CHORD, CHORD · MIDI in the header (last: no shot before it moves)
+turn SELECT 4
+wait 300
+gopage 58
+wait 30
+turn K2 1
+wait 900
+shot screen-keys-midi.png
+turn K2 -1
+turn K1 -1
+wait 30
+gopage 0
+turn SELECT -4
+wait 300
+# KEYS on the LEAD (card #194): POLY, HARMONY ON, NOTES CHORD, CHORD · LEAD in the header (last: no shot before it moves)
+turn SELECT 3
+wait 300
+setp 261 1
+gopage 58
+wait 30
+turn K2 1
+wait 900
+shot screen-keys-lead.png
+turn K2 -1
+turn K1 -1
+setp 261 0
+wait 30
+gopage 0
+turn SELECT -3
+wait 300
+# the LEAD in the river (card #200): over the drones, GLINT (two notes on its channel) and the BASS, a light in its rose
+# where each voice sings, its note named a moment, what it sang drifting downstream: MONO's melody (four keys, legato),
+# then POLY's chord of three (MODE 261); back to MONO, the keys on the DRONE
+expect lead 0
+turn SELECT 2
+wait 200
+tapkey 9 100
+wait 1500
+turn SELECT 1
+wait 300
+expect lead 1
+key 14 down 100
+wait 700
+key 17 down 100
+key 14 up
+wait 700
+key 21 down 100
+key 17 up
+wait 700
+key 19 down 100
+key 21 up
+wait 400
+midi 91 54 64
+midi 91 4F 50
+wait 200
+shot lead-river-mono.png
+key 19 up
+wait 1200
+setp 261 1
+wait 30
+key 12 down 90
+key 16 down 90
+key 19 down 90
+wait 1100
+midi 91 51 64
+wait 200
+shot lead-river-poly.png
+key 12 up
+key 16 up
+key 19 up
+midi 81 54 00
+midi 81 4F 00
+midi 81 51 00
+setp 261 0
+wait 30
+turn SELECT -3
+wait 300
+expect lead 0
+# PHONE (LOFI TAPE's MEDIA, card #218): the handset, its earpiece's rings, its cord. Last: the shots before as they
+# were. The header LIGHT again (SCREEN's K4), FX's LOFI TAPE, MEDIA turned from OFF to PHONE (SATURATION and WOBBLE at
+# 63, as VINYL's and AM's shots have them); OFF and DARK again after
+gopage 47
+wait 100
+turn K4 -1
+wait 100
+expect headdark 0
+gopage 34
+turn K1 4
+expect p142 4
+wait 2500
+shot screen-phone.png
+turn K1 -4
+expect p142 0
+gopage 47
+wait 100
+turn K4 1
+wait 100
+expect headdark 1
+gopage 0
+# TRACKS LINK (card #212): HOME's page after CLOUD SEND. Last: the shots before as they were. The header LIGHT again
+# (SCREEN's K4), as MIXER's shot has it; FOLLOW DRONE, BASS and GLINT LINKED, MIDI NO LINK; all NO LINK and DARK again
+# after (the device's, in no scene)
+gopage 47
+wait 100
+turn K4 -1
+wait 100
+expect headdark 0
+gopage 80
+wait 30
+expect page 80
+expect link 0
+turn K2 1
+turn K3 1
+wait 30
+expect link 6
+wait 1500
+shot screen-link.png
+turn K3 -1
+turn K2 -1
+wait 30
+expect link 0
+gopage 47
+wait 100
+turn K4 1
+wait 100
+expect headdark 1
+gopage 0
