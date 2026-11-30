@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Styves Goupil */
-/* BASS: FRASIL's bass, one deep voice under the drones. One of eight MODELs (a sine, a triangle, a square, a saw,
- * REESE's two detuned saws, a sine with its octave below, an organ's three drawbars, a growling FM sine), DRIVE
+/* BASS: FRASIL's bass, one deep voice under the drones. One of eleven MODELs (a sine, a triangle, a square, a saw,
+ * REESE's two detuned saws, a sine with its octave below, an organ's three drawbars, a growling FM sine; SCINTILLA's
+ * ACID and ACID SQ, a saw and a square through a 4-pole ladder saturated inside its loop, and FUZZ), DRIVE
  * into a soft clip, through a resonant low-pass (FILTER, RESONANCE), gliding from note to note (GLIDE); WEIGHT, PUNCH and
  * BITE to hold its place in the mix. Held like a
  * drone: it sounds until it is let go, one note at a time, its envelope an ADSR (each note from its ATTACK to the top,
@@ -12,7 +13,8 @@
 #include <stdint.h>
 #include "brlive.h"
 
-#define BASS_NMODEL 8
+#define BASS_NMODEL 11                  /* (SCINTILLA: 8 ACID, 9 ACID SQ, 10 FUZZ, after FRASIL's eight: a scene's
+                                          * MODEL keeps its number) */
 
 typedef struct {
     int model;                           /* 0 .. BASS_NMODEL - 1 */

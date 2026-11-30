@@ -24,7 +24,8 @@
 #define LV_GLIDE 0
 #endif
 
-static float sintab[TN + 1u] BR_POOL;   /* nella pool: 8 KB di RAM veloce liberati per il Bluetooth MIDI (noctis-bt) */
+#define sintab br_sintab                /* (SCINTILLA: shared, the drums read it too: ikeda.c's ik_sin) */
+float br_sintab[TN + 1u] BR_POOL;        /* nella pool: 8 KB di RAM veloce liberati per il Bluetooth MIDI (noctis-bt) */
 #if LV_GLIDE
 static float lv_was = -1.0f;            /* the level the last block ended at (-1: none yet) */
 #endif

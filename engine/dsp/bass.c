@@ -11,7 +11,12 @@
  * low-pass, WEIGHT and BITE, at 0 nothing of them: WEIGHT adds a sine an octave under the note (at the note's own pitch
  * under 55 Hz: lower, nothing plays it) and crossfades into a soft clip, whose harmonics carry it on a small speaker; BITE
  * adds the wave hard-clipped through a band of 700 Hz .. 3 kHz, what cuts through the drones. PUNCH, by the chunk: each
- * note struck opens the filter up to 3.5 octaves and lifts the level, falling back in some 50 ms. */
+ * note struck opens the filter up to 3.5 octaves and lifts the level, falling back in some 50 ms.
+ * SCINTILLA's three, after the eight: ACID (8) and ACID SQ (9), a saw and a square through a ladder, four one-pole
+ * stages of 6 dB solved without a delay (TPT), its feedback through a soft clip inside the loop: 24 dB an octave,
+ * RESONANCE up to a squeal short of singing on its own, DRIVE into the loop (the growl); FILTER, PUNCH, pressure and a
+ * sequence's ACCENT open it as they open the other models' low-pass. FUZZ (10): a saw and a square 12 cents apart, summed
+ * and clipped hard before the low-pass, a full, broken wave. */
 #include "dsp.h"
 #include "bass.h"
 
@@ -47,14 +52,19 @@ static struct {
     float pe;                            /* PUNCH's fall: 1 as a note is struck, on down to 0 */
     uint32_t phw;                        /* WEIGHT's sine's phase */
     float hl, hz;                        /* BITE's band's two states */
+    float lz[4];                         /* ACID's ladder: its four stages' states (SCINTILLA) */
     uint8_t set;                         /* (they have a value: from silence, at once) */
 #if PULSE_RISE
     uint8_t rise;                        /* PULSE's strike coming in: its chunk, 1 .. PULSE_RISE (0: none) */
 #endif
 } b = {.note = -1, .mg = 1.0f};
 
-/* each model's level, so that they sound about as loud as the sine through FILTER's default */
-static const float MODEL_G[BASS_NMODEL] = {1.0f, 1.1f, 0.62f, 1.0f, 1.6f, 1.0f, 1.1f, 1.15f};
+/* each model's level, so that they sound about as loud as the sine through FILTER's default (SCINTILLA's three:
+ * measured so, tools/scintilla/prove.sh basso) */
+#define ACID_G 1.0f
+#define ACIDQ_G 0.62f
+#define FUZZ_G 0.64f
+static const float MODEL_G[BASS_NMODEL] = {1.0f, 1.1f, 0.62f, 1.0f, 1.6f, 1.0f, 1.1f, 1.15f, ACID_G, ACIDQ_G, FUZZ_G};
 
 void bass_init(void)
 {
@@ -79,6 +89,7 @@ void bass_reset(void)
     b.ph = b.ph2 = b.phs = b.phw = 0;
     b.env = b.lvl = b.prs = b.prs_t = b.s1 = b.s2 = b.flt = b.res = b.drv = 0.0f;
     b.wgt = b.pch = b.bit = b.pe = b.hl = b.hz = 0.0f;
+    b.lz[0] = b.lz[1] = b.lz[2] = b.lz[3] = 0.0f;
 }
 #endif
 
@@ -157,6 +168,7 @@ void bass_on(int note, float vel, const bass_params_t *p)
         b.prs = b.prs_t = 0.0f;
         b.set = 0;
         b.s1 = b.s2 = b.hl = b.hz = 0.0f;
+        b.lz[0] = b.lz[1] = b.lz[2] = b.lz[3] = 0.0f;
         b.vel = vel;
     }
     b.oct_t = o;
@@ -249,10 +261,12 @@ static void wave(int model, float *s, uint32_t d)
             s[i] = 2.0f * fm_fabsf((float)(int32_t)ph * (1.0f / 2147483648.0f)) - 1.0f;
         break;
     case 2:                              /* SQUARE */
+    case 9:                              /* ACID SQ: the square, into the ladder */
         for (i = 0; i < CH; i++, ph += d)
             s[i] = (ph < 0x80000000u ? 1.0f : -1.0f) + blep(ph, d) - blep(ph + 0x80000000u, d);
         break;
     case 3:                              /* SAW */
+    case 8:                              /* ACID: the saw, into the ladder */
         for (i = 0; i < CH; i++, ph += d)
             s[i] = saw(ph, d);
         break;
@@ -260,6 +274,16 @@ static void wave(int model, float *s, uint32_t d)
         uint32_t ph2 = b.ph2, d2 = (uint32_t)(int32_t)((float)(int32_t)d * 1.0058f);
         for (i = 0; i < CH; i++, ph += d, ph2 += d2)
             s[i] = 0.5f * (saw(ph, d) + saw(ph2, d2));
+        b.ph2 = ph2;
+        break;
+    }
+    case 10: {                           /* FUZZ: a saw and a square 12 cents up, clipped hard (SCINTILLA) */
+        uint32_t ph2 = b.ph2, d2 = (uint32_t)(int32_t)((float)(int32_t)d * 1.0070f);
+        for (i = 0; i < CH; i++, ph += d, ph2 += d2) {
+            float x = 2.2f * (saw(ph, d) + 0.8f * ((ph2 < 0x80000000u ? 1.0f : -1.0f) + blep(ph2, d2) -
+                                                    blep(ph2 + 0x80000000u, d2)));
+            s[i] = br_clampf(x, -1.0f, 1.0f);
+        }
         b.ph2 = ph2;
         break;
     }
@@ -321,7 +345,9 @@ void bass_render(float *l, float *r, uint32_t n, const bass_params_t *p)
     }
     for (c = 0; c < n; c += CH) {
         float s[CH], g0 = b.lvl, g1, dg, inc, f, fc, g, a1, a2, a3, z1 = b.s1, z2 = b.s2, wd, hl = b.hl, hz = b.hz;
-        int model = p->model >= 0 && p->model < BASS_NMODEL ? p->model : 0, swap = 0, body;
+        float lG = 0.0f, lb = 0.0f, lk = 0.0f, lc = 0.0f, li = 0.0f, ld = 0.0f, lz0 = b.lz[0], lz1 = b.lz[1],
+              lz2 = b.lz[2], lz3 = b.lz[3];
+        int model = p->model >= 0 && p->model < BASS_NMODEL ? p->model : 0, swap = 0, body, lad;
         uint32_t d, dw, phw = b.phw;
         if (model != b.model && b.lvl == 0.0f && b.env < 0.001f)
             b.model = model;             /* silent: at once */
@@ -407,6 +433,19 @@ void bass_render(float *l, float *r, uint32_t n, const bass_params_t *p)
         /* the low-pass: 40 Hz .. 5 kHz, opened up to two octaves by pressure */
         fc = br_clampf(40.0f * fm_powf(125.0f, b.flt) * fm_exp2f(2.0f * b.prs + 3.5f * b.pch * b.pe) * br_pk, 20.0f, 12000.0f);
         g = fm_tanf(3.14159265f * fc * BR_INV_FS);
+        lad = b.model == 8 || b.model == 9;
+        if (lad) {                       /* ACID's ladder: its stages' gain, the feedback (RESONANCE: 0 .. 3.9, its
+                                          * squeal short of 4, where it sings alone), the lows it eats given back */
+            float r = br_clampf(b.res, 0.0f, 1.0f), G4;
+            lb = 1.0f / (1.0f + g);
+            lG = g * lb;
+            G4 = lG * lG * lG * lG;
+            lk = 3.9f * r;
+            lc = 1.0f + 0.55f * lk;
+            li = 1.0f / (1.0f + lk * G4);
+            ld = 1.0f + 2.5f * b.drv;    /* DRIVE: into the loop */
+            mix = 0.0f;                  /* (the wave clean into it: the loop clips) */
+        }
         a1 = 1.0f / (1.0f + g * (g + k));
         a2 = g * a1;
         a3 = g * a2;
@@ -418,11 +457,21 @@ void bass_render(float *l, float *r, uint32_t n, const bass_params_t *p)
         dw = f >= 55.0f ? d >> 1 : d;
         for (i = 0; i < CH; i++) {
             float x = s[i] + mix * (br_soft(s[i] * drv) * norm - s[i]), v1, v2, v3, y;
-            v3 = x - z2;                 /* the state variable filter, its low-pass out */
-            v1 = a1 * z1 + a2 * v3;
-            v2 = z2 + a2 * z1 + a3 * v3;
-            z1 = 2.0f * v1 - z1;
-            z2 = 2.0f * v2 - z2;
+            if (lad) {                   /* the ladder: its output first (the loop solved), then the stages */
+                float S = lG * lG * lG * lb * lz0 + lG * lG * lb * lz1 + lG * lb * lz2 + lb * lz3, u, v;
+                u = br_soft((x * lc - lk * S) * li * ld);
+                v = (u - lz0) * lG; u = v + lz0; lz0 = u + v;
+                v = (u - lz1) * lG; u = v + lz1; lz1 = u + v;
+                v = (u - lz2) * lG; u = v + lz2; lz2 = u + v;
+                v = (u - lz3) * lG; u = v + lz3; lz3 = u + v;
+                v2 = u;
+            } else {
+                v3 = x - z2;             /* the state variable filter, its low-pass out */
+                v1 = a1 * z1 + a2 * v3;
+                v2 = z2 + a2 * z1 + a3 * v3;
+                z1 = 2.0f * v1 - z1;
+                z2 = 2.0f * v2 - z2;
+            }
             g0 += dg;
             y = v2;
             if (body) {                  /* WEIGHT, BITE (none at 0, not a bit of it) */
@@ -434,12 +483,16 @@ void bass_render(float *l, float *r, uint32_t n, const bass_params_t *p)
                 hz += c2 * (hl - hz);
                 y += b.bit * 1.3f * (hl - hz);
             }
-            y = y * g0 * trim * 0.70710678f;   /* the centre */
+            y = y * g0 * (lad ? 1.0f : trim) * 0.70710678f;   /* the centre */
             l[c + i] += y;
             r[c + i] += y;
         }
         b.s1 = fm_flush(z1);
         b.s2 = fm_flush(z2);
+        b.lz[0] = fm_flush(lz0);
+        b.lz[1] = fm_flush(lz1);
+        b.lz[2] = fm_flush(lz2);
+        b.lz[3] = fm_flush(lz3);
         b.hl = fm_flush(hl);
         b.hz = fm_flush(hz);
         b.phw = phw;

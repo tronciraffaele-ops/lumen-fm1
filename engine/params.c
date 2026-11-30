@@ -1514,7 +1514,8 @@ static void value_text(int p, uint8_t x, char *b)
         time_text(0.002f * fm_powf(750.0f, u), b);
         break;
     case F_BMODEL: {
-        static const char *const BM[BASS_NMODEL] = {"SINE", "TRIANGLE", "SQUARE", "SAW", "REESE", "SUB", "ORGAN", "FM"};
+        static const char *const BM[BASS_NMODEL] = {"SINE", "TRIANGLE", "SQUARE", "SAW", "REESE", "SUB", "ORGAN", "FM",
+                                                    "ACID", "ACID SQ", "FUZZ"};
         text_cat(b, BM[x % BASS_NMODEL]);
         break;
     }

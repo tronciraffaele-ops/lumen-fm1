@@ -30,9 +30,18 @@ static inline float ik_frand(ikeda_engine_t *ik)
     return (float)(ik_xorshift(ik) & 0xFFFFu) * (1.0f / 65536.0f);
 }
 
+/* SCINTILLA: the sine from GLINT's table (glint.c's br_sintab, 2048 steps, filled by glint_init before any drum
+ * sounds), read between its steps: within 1.2e-6 of fm_sinf (-118 dB), a fifth of its cost. The phase in turns, any
+ * value from -8 up (FM's phases leave 0..1). */
+extern float br_sintab[];
+#define IK_SN 2048u
 static inline float ik_sin(float ph)
 {
-    return fm_sinf(ph * IK_TWO_PI);
+    float t = (ph + 8.0f) * (float)IK_SN, f;
+    int32_t i = (int32_t)t;
+    f = t - (float)i;
+    i &= (int32_t)(IK_SN - 1u);
+    return br_sintab[i] + (br_sintab[i + 1] - br_sintab[i]) * f;
 }
 
 /* Lightweight 2-pole State-Variable Filter step (returns bandpass, updates lp & bp) */
@@ -350,11 +359,405 @@ void ikeda_on_step(ikeda_engine_t *ik, uint32_t step_samples)
     ik->step = (uint8_t)((ik->step + 1u) % (ik->len ? ik->len : 32u));
 }
 
+/* ---- SCINTILLA: the render, lighter, the same sound ----------------------------------------------------------------
+ * The same formulas as before, sample for sample, in the same order of operations; the sine read from GLINT's table
+ * (ik_sin, above). A voice without noise sounds as before within 6e-6 (-105 dB), a voice with noise has the same
+ * level in time (tools/scintilla/prove.sh batteria checks every kit, voice, accent, tune, decay and ratchet). What
+ * changed is where the choices are made: before, every sample of every voice went down the whole tree of kits and
+ * voices; now each voice picks its model once per chunk of 32 samples and runs a tight loop of its own, its state in
+ * registers, the 6-oscillator metal bank summed only when a voice listens to it. A third less work (2 .. 4 voices:
+ * 30 .. 45 % less).
+ * The noise is the same generator, drawn voice by voice instead of sample by sample: the same noise, other draws. */
+
+enum { IM_SINE, IM_SUB, IM_FM, IM_TWO, IM_SN808, IM_SN2, IM_NOISE, IM_COWB, IM_CLAP, IM_CLICK, IM_GATE, IM_BITS,
+       IM_SH, IM_NBIT, IM_TRI, IM_SQR };
+enum { IF_NOATK = 1, IF_NOAMP = 2, IF_SQ = 4, IF_BP = 8, IF_METAL = 16, IF_NOISE = 32, IF_TREM = 64, IF_AMPIDX = 128 };
+enum { IC_NONE, IC_POST, IC_PRE, IC_THUMP };
+
+typedef struct {
+    uint8_t m, clip, dec;                /* the model; the soft clip; the decay: 0 none, 1 the level alone, 2 both */
+    uint16_t fl;                         /* IF_ */
+    float g, k, a, b, c, r, f, q;        /* gain, sweep, mix a/b/c, ratio, filter f and q (or the model's own) */
+    uint32_t n1, n2;                     /* the model's whole numbers (click times, bits, burst period, mask) */
+} ik_md;
+
+/* the model of voice v in kit kit: the same as the old render's tree, branch for branch */
+static void ik_model(uint32_t kit, uint32_t v, ik_md *d)
+{
+    ik_md z = {IM_SINE, IC_NONE, 2, 0, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0};
+    *d = z;
+    if (kit == 4u) {                     /* PULSE: no decay of its own */
+        d->dec = 0;
+        if (v == 0u || v == 8u || v == 9u) { d->m = IM_SUB; return; }
+        if (v == 1u) { d->dec = 1; return; }
+        if (v == 2u) { d->m = IM_CLICK; d->n1 = 4; d->n2 = 10; d->a = 0.95f; d->b = -0.75f; return; }
+        if (v == 6u) { d->m = IM_NOISE; d->fl = IF_NOATK | IF_NOAMP | IF_NOISE; d->a = 1.0f; d->f = 0.50f; d->q = 0.70f; d->g = 0.80f; return; }
+        d->fl = IF_NOATK | IF_NOAMP; d->g = 0.68f;   /* 3, 4, 5, 7, 10, 11 */
+        return;
+    }
+    if (v >= 8u) {                       /* the extra four, every kit but PULSE */
+        if (v == 8u || v == 9u) { d->g = 0.90f; d->k = 0.65f; return; }
+        if (v == 10u) { d->m = IM_NOISE; d->fl = IF_METAL | IF_NOISE; d->a = 0.35f; d->b = 0.65f; d->f = 0.36f; d->q = 0.55f; d->g = 0.95f; return; }
+        d->m = IM_FM; d->c = 0.35f; d->g = 0.85f; d->r = 2.13f;
+        return;
+    }
+    switch (kit) {
+    case 0:                              /* GLITCH */
+        switch (v) {
+        case 0: return;
+        case 1: d->m = IM_CLICK; d->n1 = 5; d->n2 = 16; d->a = 0.95f; d->b = -0.45f; return;
+        case 2: case 3: d->fl = IF_NOATK; d->g = 0.62f; return;
+        case 4: d->m = IM_GATE; return;
+        case 5: d->m = IM_NOISE; d->fl = IF_NOATK | IF_NOISE; d->a = 1.0f; d->f = 0.45f; d->q = 0.7f; return;
+        case 6: d->m = IM_BITS; d->n1 = 17; d->n2 = 2; d->g = 0.55f; return;
+        default: d->m = IM_FM; d->c = 0.42f; d->g = 0.72f; d->r = 2.71828f; return;
+        }
+    case 1: case 2: {                    /* TR-808, TR-909 */
+        int n9 = kit == 2u;
+        switch (v) {
+        case 0: d->k = n9 ? 3.2f : 2.6f; if (n9) { d->clip = IC_POST; d->c = 1.28f; } return;
+        case 1: d->m = IM_SN808; d->fl = IF_NOISE; d->f = n9 ? 0.34f : 0.26f; d->q = 0.85f; d->g = n9 ? 1.05f : 0.85f; return;
+        case 2: d->g = 0.92f; d->k = 0.75f; return;
+        case 3: d->m = IM_CLAP; d->fl = IF_NOISE; d->f = 0.18f; d->q = 0.55f; d->n1 = 440; d->g = 1.35f; return;
+        case 4: if (!n9) { d->m = IM_COWB; d->g = 1.1f; d->r = 1.4815f; return; }
+                d->m = IM_TWO; d->a = 0.7f; d->b = 0.3f; d->r = 0.38f; return;
+        case 5: case 6: d->m = IM_NOISE; d->fl = IF_METAL | IF_NOISE; d->a = 0.22f; d->b = 0.78f; d->f = n9 ? 0.55f : 0.48f; d->q = 0.72f; d->g = 0.85f; return;
+        default: if (!n9) { d->g = 0.85f; return; }
+                 d->m = IM_NOISE; d->fl = IF_METAL | IF_BP; d->b = 1.0f; d->f = 0.42f; d->q = 0.45f; d->g = 0.95f; return;
+        }
+    }
+    case 3:                              /* INDUST */
+        switch (v) {
+        case 0: d->clip = IC_PRE; d->c = 2.2f; d->k = 3.4f; return;
+        case 2: d->k = 12.0f; d->fl = IF_SQ; return;
+        case 3: case 5: d->m = IM_SH; d->g = 0.75f; return;
+        case 6: d->m = IM_BITS; d->n1 = 23; d->n2 = 3; d->g = 0.65f; return;
+        default: d->m = IM_FM; d->c = 0.80f; d->g = 0.82f; d->r = 3.17f; return;
+        }
+    case 5: case 6: {                    /* CR-78, DUB */
+        int dub = kit == 6u;
+        switch (v) {
+        case 0: d->k = dub ? 1.4f : 1.8f; return;
+        case 1: case 4: d->g = 0.86f; return;
+        case 2: d->g = 0.86f; d->k = 0.55f; return;
+        case 3: case 5: d->m = IM_NOISE; d->fl = IF_NOISE | (!dub && v == 3u ? IF_TREM : 0); d->a = 1.0f; d->f = 0.42f; d->q = 0.75f; d->g = 0.78f; return;
+        default: d->m = IM_NOISE; d->fl = IF_METAL; d->b = dub ? 0.45f : 1.0f; d->c = dub ? 0.55f : 0.0f; d->f = dub ? 0.35f : 0.52f; d->q = 0.65f; d->g = 0.82f; d->r = 1.0f; return;
+        }
+    }
+    case 7:                              /* 8-BIT */
+        switch (v) {
+        case 0: d->m = IM_TRI; d->g = 0.88f; d->k = 2.8f; return;
+        case 1: case 5: case 6: d->m = IM_NBIT; d->n1 = v == 1u ? 7u : 3u; return;
+        default: d->m = IM_SQR; d->a = v == 4u ? 0.25f : 0.5f; d->n1 = v == 3u ? 1100u : v == 7u ? 900u : 0xFFFFFFFFu;
+                 d->r = v == 3u ? 1.5f : 1.333f; return;
+        }
+    case 8:                              /* UTOPIA */
+        switch (v) {
+        case 0: d->g = 1.15f; d->k = 1.8f; return;
+        case 1: d->m = IM_SN2; d->fl = IF_NOISE; d->a = 0.65f; d->b = 0.65f; d->f = 0.34f; d->q = 0.55f; d->k = 0.5f; return;
+        case 2: d->m = IM_FM; d->fl = IF_AMPIDX; d->c = 0.55f; d->g = 0.92f; d->r = 2.756f; return;
+        case 3: d->m = IM_TWO; d->a = 0.6f; d->b = 0.4f; d->g = 0.85f; d->r = 1.618f; return;
+        case 4: d->m = IM_FM; d->fl = IF_AMPIDX; d->c = 0.35f; d->g = 0.95f; d->r = 3.98f; return;
+        case 5: d->m = IM_NOISE; d->fl = IF_NOISE; d->a = 1.0f; d->f = 0.45f; d->q = 0.72f; d->g = 0.78f; return;
+        case 6: d->m = IM_NOISE; d->fl = IF_NOISE | IF_METAL; d->a = 0.45f; d->b = 0.55f; d->f = 0.52f; d->q = 0.72f; d->g = 0.78f; return;
+        default: d->m = IM_TWO; d->a = 0.72f; d->b = 0.28f; d->g = 0.75f; d->r = 2.003f; return;
+        }
+    default:                             /* 9: BLAZE */
+        switch (v) {
+        case 0: d->clip = IC_THUMP; d->c = 1.25f; d->k = 2.4f; return;
+        case 1: d->m = IM_SN2; d->fl = IF_NOISE; d->a = 0.55f; d->b = 0.85f; d->f = 0.28f; d->q = 0.65f; d->k = 0.6f; return;
+        case 2: d->m = IM_TWO; d->a = 0.75f; d->b = 0.25f; d->g = 0.90f; d->r = 0.42f; return;
+        case 3: d->m = IM_CLAP; d->fl = IF_NOISE; d->f = 0.16f; d->q = 0.52f; d->n1 = 460; d->g = 1.28f; return;
+        case 4: d->g = 0.95f; d->k = 0.55f; return;
+        case 5: d->m = IM_NOISE; d->fl = IF_NOISE | IF_METAL; d->a = 0.60f; d->b = 0.40f; d->f = 0.54f; d->q = 0.72f; d->g = 0.82f; return;
+        case 6: d->m = IM_NOISE; d->fl = IF_NOISE | IF_METAL; d->a = 0.28f; d->b = 0.72f; d->f = 0.46f; d->q = 0.72f; d->g = 0.82f; return;
+        default: d->m = IM_NOISE; d->fl = IF_METAL | IF_BP; d->b = 1.0f; d->f = 0.44f; d->q = 0.48f; d->g = 0.88f; return;
+        }
+    }
+}
+
+static inline float ik_rnd(uint32_t *s)
+{
+    uint32_t x = *s;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *s = x;
+    return (float)(x & 0xFFFFu) * (1.0f / 65536.0f);
+}
+
+/* One voice over samples [i, e) of the chunk, into L and R: until e or until it ends (active cleared). Its state in
+ * locals; each sample as the old render made it: the end check, ATTACK's 48-sample ramp, the model, the decay, the
+ * accent, the pan. */
+static void ik_voice(ikeda_engine_t *ik, ikeda_voice_t *vc, const ik_md *d, const float *metal, float *L, float *R,
+                     uint32_t i, uint32_t e)
+{
+    float ph = vc->ph, ph2 = vc->ph2, amp = vc->amp_env, pe = vc->p_env, lp = vc->lp, bp = vc->bp;
+    const float inc = vc->inc, ad = vc->amp_dec, pd = vc->p_dec, env = vc->env, pl = vc->pan_l, pr = vc->pan_r;
+    uint32_t age = vc->age, rng = ik->rng;
+    const uint32_t dur = vc->dur, dec = d->dec;
+    const float g = d->g, k = d->k, a = d->a, b = d->b, c = d->c, r = d->r, f = d->f, q = d->q;
+    const int noatk = (d->fl & IF_NOATK) != 0, noamp = (d->fl & IF_NOAMP) != 0;
+    uint32_t j;
+
+#define IK_FRAME_IN                                                                                                    \
+    for (j = i; j < e; j++) {                                                                                         \
+        float s, atk;                                                                                                 \
+        if (age >= dur || amp < 0.0008f) {                                                                            \
+            vc->active = 0;                                                                                           \
+            break;                                                                                                    \
+        }                                                                                                             \
+        atk = (age < 48u) ? ((float)age * (1.0f / 48.0f)) : 1.0f;                                                     \
+        (void)atk;
+#define IK_FRAME_OUT                                                                                                   \
+        if (dec) {                                                                                                    \
+            amp *= ad;                                                                                                \
+            if (dec == 2u)                                                                                            \
+                pe *= pd;                                                                                             \
+        }                                                                                                             \
+        s *= env;                                                                                                     \
+        L[j] += s * pl;                                                                                               \
+        R[j] += s * pr;                                                                                               \
+        age++;                                                                                                        \
+    }
+#define IK_WRAP(x) if ((x) >= 1.0f) (x) -= 1.0f
+
+    switch (d->m) {
+    case IM_SINE: {
+        const float am = noatk ? 1.0f : 0.0f, em = noamp ? 1.0f : 0.0f;   /* (1: that factor left out, as x * 1 is x) */
+        const int sq = (d->fl & IF_SQ) != 0, clip = d->clip;
+        IK_FRAME_IN
+            float sw = k * pe;
+            float aa = am != 0.0f ? 1.0f : atk, ee = em != 0.0f ? 1.0f : amp;
+            if (clip == IC_PRE)
+                s = ik_softclip(ik_sin(ph) * c) * aa * ee;
+            else if (clip == IC_THUMP) {
+                float thump = (age < 90u) ? ((float)(90u - age) * (0.28f / 90.0f)) : 0.0f;
+                s = ik_softclip((ik_sin(ph) + thump) * c) * aa * ee;
+            } else {
+                s = ik_sin(ph) * aa * ee * g;
+                if (clip == IC_POST)
+                    s = ik_softclip(s * c);
+            }
+            if (sq)
+                sw = sw * pe;
+            ph += inc * (1.0f + sw);
+            IK_WRAP(ph);
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_SUB: {
+        const uint32_t from = (uint32_t)((float)dur * 0.85f);   /* (lin_env under 0.14 only past here) */
+        IK_FRAME_IN
+            float sub_rel = 1.0f;
+            if (age >= from) {
+                float lin_env = 1.0f - (float)age / (float)dur;
+                sub_rel = (lin_env < 0.14f) ? (lin_env * (1.0f / 0.14f)) : 1.0f;
+            }
+            lp += 0.025f * (sub_rel - lp);
+            s = ik_sin(ph) * lp;
+            ph += inc;
+            IK_WRAP(ph);
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_FM: {
+        const int ampidx = (d->fl & IF_AMPIDX) != 0;
+        const float r2 = inc * r;
+        IK_FRAME_IN
+            float x = ik_sin(ph2) * c;
+            if (ampidx)
+                x = x * amp;
+            s = ik_sin(ph + x) * atk * amp * g;
+            ph += inc;
+            ph2 += r2;
+            IK_WRAP(ph);
+            IK_WRAP(ph2);
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_TWO: {
+        const float r2 = inc * r;
+        IK_FRAME_IN
+            s = (ik_sin(ph) * a + ik_sin(ph2) * b) * atk * amp * g;
+            ph += inc;
+            ph2 += r2;
+            IK_WRAP(ph);
+            IK_WRAP(ph2);
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_SN808: {
+        const float r2 = inc * 1.83f;
+        IK_FRAME_IN
+            float w = ik_rnd(&rng) * 2.0f - 1.0f, hp, body, snap;
+            body = (ik_sin(ph) * 0.6f + ik_sin(ph2) * 0.4f) * pe * pe;
+            hp = w - lp - q * bp;
+            bp += f * hp;
+            lp += f * bp;
+            snap = bp * amp;
+            s = (body * 0.75f + snap * g) * atk;
+            ph += inc * (1.0f + 0.15f * pe);
+            ph2 += r2;
+            IK_WRAP(ph);
+            IK_WRAP(ph2);
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_SN2: {
+        IK_FRAME_IN
+            float w = ik_rnd(&rng) * 2.0f - 1.0f, hp, body, snap;
+            body = ik_sin(ph) * a;
+            hp = w - lp - q * bp;
+            bp += f * hp;
+            lp += f * bp;
+            snap = bp * b;
+            s = (body + snap) * atk * amp;
+            ph += inc * (1.0f + k * pe);
+            IK_WRAP(ph);
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_NOISE: {
+        const int nz = (d->fl & IF_NOISE) != 0, bpo = (d->fl & IF_BP) != 0, trem = (d->fl & IF_TREM) != 0;
+        const float am = noatk ? 1.0f : 0.0f, em = noamp ? 1.0f : 0.0f;
+        IK_FRAME_IN
+            float w = nz ? ik_rnd(&rng) * 2.0f - 1.0f : 0.0f, src, hp, mod = 1.0f;
+            float aa = am != 0.0f ? 1.0f : atk, ee = em != 0.0f ? 1.0f : amp;
+            src = w * a + metal[j] * b;
+            if (c != 0.0f)
+                src = src + ik_sin(ph) * c;
+            hp = src - lp - q * bp;
+            bp += f * hp;
+            lp += f * bp;
+            if (trem)
+                mod = 0.5f + 0.5f * ik_sin((float)(age & 255u) * (1.0f / 256.0f));
+            s = (bpo ? bp : hp) * aa * ee * mod * g;
+            if (r != 0.0f) {             /* (CR-78's and DUB's last two: their phase runs) */
+                ph += inc;
+                IK_WRAP(ph);
+            }
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_COWB: {
+        const float r2 = inc * r;
+        IK_FRAME_IN
+            float sq = ((ph < 0.5f) ? 0.5f : -0.5f) + ((ph2 < 0.5f) ? 0.5f : -0.5f), hp;
+            hp = sq - lp - 0.65f * bp;
+            bp += 0.14f * hp;
+            lp += 0.14f * bp;
+            s = bp * atk * amp * g;
+            ph += inc;
+            ph2 += r2;
+            IK_WRAP(ph);
+            IK_WRAP(ph2);
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_CLAP: {
+        const uint32_t per = d->n1, burst = 3u * d->n1;
+        const float iper = 1.0f / (float)per;
+        uint32_t m = age % per;
+        IK_FRAME_IN
+            float w = ik_rnd(&rng) * 2.0f - 1.0f, hp, cenv = amp;
+            hp = w - lp - q * bp;
+            bp += f * hp;
+            lp += f * bp;
+            if (age < burst) {
+                cenv = (1.0f - (float)m * iper);
+                cenv *= cenv;
+            }
+            s = bp * cenv * g;
+            if (++m == per)
+                m = 0;
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_CLICK: {
+        const uint32_t t1 = d->n1, t2 = d->n2;
+        IK_FRAME_IN
+            s = (age < t1) ? a : (age < t2) ? b : 0.0f;
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_GATE: {
+        IK_FRAME_IN
+            s = ((ph < 0.08f) ? 0.85f : 0.0f) * amp;
+            ph += inc;
+            IK_WRAP(ph);
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_BITS: {
+        const uint32_t mul = d->n1, sh = d->n2;
+        IK_FRAME_IN
+            uint32_t bit = ((age * mul) ^ (age >> sh)) & 3u;
+            s = ((float)bit * 0.66f - 1.0f) * amp * g;
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_SH: {
+        IK_FRAME_IN
+            float w = (age & 3u) == 0u ? (ik_rnd(&rng) * 2.0f - 1.0f) : bp;
+            bp = w;
+            s = w * atk * amp * g;
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_NBIT: {
+        const uint32_t mask = d->n1;
+        IK_FRAME_IN
+            if ((age & mask) == 0u) {
+                (void)ik_rnd(&rng);
+                bp = (rng & 1u) ? 0.72f : -0.72f;
+            }
+            s = bp * atk * amp;
+        IK_FRAME_OUT
+        break;
+    }
+    case IM_TRI: {
+        IK_FRAME_IN
+            float tri = (ph < 0.5f) ? (ph * 4.0f - 1.0f) : (3.0f - ph * 4.0f);
+            s = tri * atk * amp * g;
+            ph += inc * (1.0f + k * pe);
+            IK_WRAP(ph);
+        IK_FRAME_OUT
+        break;
+    }
+    default: {                           /* IM_SQR */
+        const uint32_t after = d->n1;
+        IK_FRAME_IN
+            float mult = age > after ? r : 1.0f;
+            s = ((ph < a) ? 0.62f : -0.62f) * atk * amp;
+            ph += inc * mult;
+            IK_WRAP(ph);
+        IK_FRAME_OUT
+        break;
+    }
+    }
+#undef IK_FRAME_IN
+#undef IK_FRAME_OUT
+#undef IK_WRAP
+    vc->ph = ph;
+    vc->ph2 = ph2;
+    vc->amp_env = amp;
+    vc->p_env = pe;
+    vc->lp = lp;
+    vc->bp = bp;
+    vc->age = age;
+    ik->rng = rng;
+}
+
+#define IK_CH 32u
+static float L[IK_CH], R[IK_CH], metal[IK_CH];   /* a chunk: the voices' sum and the metal bank (static: the
+                                                     * audio stack stays small, as FRASIL's buffers) */
+
 void ikeda_render(ikeda_engine_t *ik, float *out_l, float *out_r, float *rev_l, float *rev_r, uint32_t nframes)
 {
-    uint32_t i, v, k;
+    uint32_t v, k, c0;
     float lvl, rsend;
-    uint8_t kit = ik->kit % 10u;
+    uint32_t kit = ik->kit % 10u;
     if (ik->level <= 0.001f) return;
     {                                    /* noctis-bt: nessun colpo che suona: niente da calcolare (il banco metallico
                                           * avanza lo stesso, per restare in fase) */
@@ -372,447 +775,61 @@ void ikeda_render(ikeda_engine_t *ik, float *out_l, float *out_r, float *rev_l, 
     lvl = ik->level * 0.38f;
     rsend = ik->rev_send;
 
-    for (i = 0; i < nframes; i++) {
-        float sL = 0.0f, sR = 0.0f;
-        /* Advance shared Roland 6-oscillator metallic bank once per sample */
-        float metal = 0.0f;
-        for (k = 0; k < 6u; k++) {
-            G_m6[k] += M6_INC[k];
-            if (G_m6[k] >= 1.0f) G_m6[k] -= 1.0f;
-            metal += (G_m6[k] < 0.5f) ? 0.166f : -0.166f;
+    for (c0 = 0; c0 < nframes; c0 += IK_CH) {
+        uint32_t n = nframes - c0 < IK_CH ? nframes - c0 : IK_CH, i;
+        ik_md md;
+        int need = 0;
+        for (v = 0; v < IKEDA_NVOICES; v++) {   /* (a model a voice, again below: a few lines a chunk, no RAM) */
+            ikeda_voice_t *vc = &ik->v[v];
+            if (!vc->active && vc->rat_left == 0u)
+                continue;
+            ik_model(kit, v, &md);
+            need |= (md.fl & IF_METAL) != 0;
         }
-
+        for (i = 0; i < n; i++) {        /* the shared metal bank, a step a sample, as before */
+            float m = 0.0f;
+            L[i] = R[i] = 0.0f;
+            for (k = 0; k < 6u; k++) {
+                G_m6[k] += M6_INC[k];
+                if (G_m6[k] >= 1.0f) G_m6[k] -= 1.0f;
+                if (need)
+                    m += (G_m6[k] < 0.5f) ? 0.166f : -0.166f;
+            }
+            metal[i] = m;
+        }
         for (v = 0; v < IKEDA_NVOICES; v++) {
             ikeda_voice_t *vc = &ik->v[v];
-            float s = 0.0f;
-            float atk;
-            if (!vc->active && vc->rat_left == 0u) continue;
-
-            if (vc->rat_left > 0u) {
-                if (vc->rat_timer > 0u) vc->rat_timer--;
-                if (vc->rat_timer == 0u) {
-                    vc->rat_left--;
-                    vc->rat_timer = vc->rat_period;
-                    vc->active = 1;
-                    vc->age = 0;
-                    vc->amp_env = 1.0f;
-                    vc->p_env = 1.0f;
-                }
-            }
-            if (!vc->active) continue;
-            if (vc->age >= vc->dur || vc->amp_env < 0.0008f) {
-                vc->active = 0;
+            uint32_t at = 0;
+            int32_t rt;                  /* the next RATCHET's sample in this chunk (its timer as the old render ran it) */
+            if (!vc->active && vc->rat_left == 0u)
                 continue;
+            ik_model(kit, v, &md);
+            rt = vc->rat_left ? (int32_t)vc->rat_timer - 1 : (int32_t)IK_CH;
+            for (;;) {
+                uint32_t e = (vc->rat_left && rt < (int32_t)n) ? (uint32_t)rt : n;
+                if (vc->active && at < e)
+                    ik_voice(ik, vc, &md, metal, L, R, at, e);
+                if (e >= n)
+                    break;
+                vc->rat_left--;          /* a RATCHET's hit, at the start of sample e */
+                vc->active = 1;
+                vc->age = 0;
+                vc->amp_env = 1.0f;
+                vc->p_env = 1.0f;
+                at = e;
+                rt = (int32_t)e + (int32_t)vc->rat_period;
             }
-            atk = (vc->age < 48u) ? ((float)vc->age * (1.0f / 48.0f)) : 1.0f;
-
-            if (v >= 8u) { /* Voices 8..11: PULSE tuned subs & clicks OR Mid Tom / High Tom / Crash / Perc */
-                if (kit == 4u) {
-                    float lin_env = 1.0f - (float)vc->age / (float)vc->dur;
-                    if (v == 8u || v == 9u) {
-                        float sub_rel = (lin_env < 0.14f) ? (lin_env * (1.0f / 0.14f)) : 1.0f;
-                        vc->lp += 0.025f * (sub_rel - vc->lp);
-                        s = ik_sin(vc->ph) * vc->lp;
-                    } else {
-                        s = ik_sin(vc->ph) * 0.68f;
-                    }
-                    vc->ph += vc->inc;
-                    if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                } else if (v == 8u || v == 9u) { /* Mid Tom & High Tom (exponential pitch sweep) */
-                    s = ik_sin(vc->ph) * atk * vc->amp_env * 0.90f;
-                    vc->ph += vc->inc * (1.0f + 0.65f * vc->p_env);
-                    if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                } else if (v == 10u) { /* Crash Cymbal (6-osc metallic + shimmer noise through HP SVF) */
-                    float w = ik_frand(ik) * 2.0f - 1.0f;
-                    s = ik_svf_hp(vc, metal * 0.65f + w * 0.35f, 0.36f, 0.55f) * atk * vc->amp_env * 0.95f;
-                } else { /* Extra Perc (FM bell / shaker / conga) */
-                    float p = vc->ph + ik_sin(vc->ph2) * 0.35f;
-                    s = ik_sin(p) * atk * vc->amp_env * 0.85f;
-                    vc->ph += vc->inc;
-                    vc->ph2 += vc->inc * 2.13f;
-                    if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                    if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                }
-            } else if (kit == 0u) { /* GLITCH */
-                switch (v) {
-                    case 0: { /* Fixed-pitch 44Hz pure sub-sine */
-                        s = ik_sin(vc->ph) * atk * vc->amp_env;
-                        vc->ph += vc->inc;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 1:
-                        s = (vc->age < 5u) ? 0.95f : (vc->age < 16u) ? -0.45f : 0.0f;
-                        break;
-                    case 2:
-                    case 3:
-                        s = ik_sin(vc->ph) * vc->amp_env * 0.62f;
-                        vc->ph += vc->inc;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    case 4:
-                        s = ((vc->ph < 0.08f) ? 0.85f : 0.0f) * vc->amp_env;
-                        vc->ph += vc->inc;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    case 5: {
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        s = ik_svf_hp(vc, w, 0.45f, 0.7f) * vc->amp_env;
-                        break;
-                    }
-                    case 6: {
-                        uint32_t bit = ((vc->age * 17u) ^ (vc->age >> 2)) & 3u;
-                        s = ((float)bit * 0.66f - 1.0f) * vc->amp_env * 0.55f;
-                        break;
-                    }
-                    default: {
-                        float p = vc->ph + ik_sin(vc->ph2) * 0.42f;
-                        s = ik_sin(p) * atk * vc->amp_env * 0.72f;
-                        vc->ph += vc->inc;
-                        vc->ph2 += vc->inc * 2.71828f;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                        break;
-                    }
-                }
-            } else if (kit == 1u || kit == 2u) { /* TR-808 & TR-909 */
-                int is909 = (kit == 2u);
-                switch (v) {
-                    case 0: { /* True exponential pitch-sweep pure sine Kick */
-                        float sweep = (is909 ? 3.2f : 2.6f) * vc->p_env;
-                        s = ik_sin(vc->ph) * atk * vc->amp_env;
-                        if (is909) s = ik_softclip(s * 1.28f);
-                        vc->ph += vc->inc * (1.0f + sweep);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 1: { /* Dual-body Snare (180+330Hz / 205+340Hz) + SVF bandpass noise */
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        float body = (ik_sin(vc->ph) * 0.6f + ik_sin(vc->ph2) * 0.4f) * vc->p_env * vc->p_env;
-                        float snap = ik_svf_bp(vc, w, is909 ? 0.34f : 0.26f, 0.85f) * vc->amp_env;
-                        s = (body * 0.75f + snap * (is909 ? 1.05f : 0.85f)) * atk;
-                        vc->ph += vc->inc * (1.0f + 0.15f * vc->p_env);
-                        vc->ph2 += vc->inc * 1.83f;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                        break;
-                    }
-                    case 2: { /* Exponential pitch-sweep Tom */
-                        s = ik_sin(vc->ph) * atk * vc->amp_env * 0.92f;
-                        vc->ph += vc->inc * (1.0f + 0.75f * vc->p_env);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 3: { /* Authentic 3-burst SVF 1100Hz Handclap */
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        float bp = ik_svf_bp(vc, w, 0.18f, 0.55f);
-                        float cenv = vc->amp_env;
-                        if (vc->age < 1320u) {
-                            uint32_t m = vc->age % 440u;
-                            cenv = (1.0f - (float)m * (1.0f / 440.0f));
-                            cenv *= cenv;
-                        }
-                        s = bp * cenv * 1.35f;
-                        break;
-                    }
-                    case 4: { /* 808 Cowbell (540+800Hz BP squares) / 909 Rimshot */
-                        if (!is909) {
-                            float sq = ((vc->ph < 0.5f) ? 0.5f : -0.5f) + ((vc->ph2 < 0.5f) ? 0.5f : -0.5f);
-                            s = ik_svf_bp(vc, sq, 0.14f, 0.65f) * atk * vc->amp_env * 1.1f;
-                            vc->ph += vc->inc;
-                            vc->ph2 += vc->inc * 1.4815f;
-                            if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                            if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                        } else {
-                            s = (ik_sin(vc->ph) * 0.7f + ik_sin(vc->ph2) * 0.3f) * atk * vc->amp_env;
-                            vc->ph += vc->inc;
-                            vc->ph2 += vc->inc * 0.38f;
-                            if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                            if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                        }
-                        break;
-                    }
-                    case 5:
-                    case 6: { /* Authentic 6-osc metallic Roland Hi-Hats through HP SVF */
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        float src = metal * 0.78f + w * 0.22f;
-                        s = ik_svf_hp(vc, src, is909 ? 0.55f : 0.48f, 0.72f) * atk * vc->amp_env * 0.85f;
-                        break;
-                    }
-                    default: { /* 808 Rimshot / 909 Metallic Ride Cymbal */
-                        if (!is909) {
-                            s = ik_sin(vc->ph) * atk * vc->amp_env * 0.85f;
-                            vc->ph += vc->inc;
-                            if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        } else {
-                            s = ik_svf_bp(vc, metal, 0.42f, 0.45f) * atk * vc->amp_env * 0.95f;
-                        }
-                        break;
-                    }
-                }
-            } else if (kit == 3u) { /* INDUST */
-                switch (v) {
-                    case 0: {
-                        s = ik_softclip(ik_sin(vc->ph) * 2.2f) * atk * vc->amp_env;
-                        vc->ph += vc->inc * (1.0f + 3.4f * vc->p_env);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 2:
-                        s = ik_sin(vc->ph) * atk * vc->amp_env;
-                        vc->ph += vc->inc * (1.0f + 12.0f * vc->p_env * vc->p_env);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    case 3:
-                    case 5: {
-                        float w = (vc->age & 3u) == 0u ? (ik_frand(ik) * 2.0f - 1.0f) : vc->bp;
-                        vc->bp = w;
-                        s = w * atk * vc->amp_env * 0.75f;
-                        break;
-                    }
-                    case 6: {
-                        uint32_t bit = ((vc->age * 23u) ^ (vc->age >> 3)) & 3u;
-                        s = ((float)bit * 0.66f - 1.0f) * vc->amp_env * 0.65f;
-                        break;
-                    }
-                    default: {
-                        float p = vc->ph + ik_sin(vc->ph2) * 0.80f;
-                        s = ik_sin(p) * atk * vc->amp_env * 0.82f;
-                        vc->ph += vc->inc;
-                        vc->ph2 += vc->inc * 3.17f;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                        break;
-                    }
-                }
-            } else if (kit == 4u) { /* PULSE: v0 long held pure sine, v1 fast short pure sine, v2..v7 razor-cut clicks */
-                float lin_env = 1.0f - (float)vc->age / (float)vc->dur;
-                switch (v) {
-                    case 0: {
-                        float sub_rel = (lin_env < 0.14f) ? (lin_env * (1.0f / 0.14f)) : 1.0f;
-                        vc->lp += 0.025f * (sub_rel - vc->lp);
-                        s = ik_sin(vc->ph) * vc->lp;
-                        vc->ph += vc->inc;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 1: { /* Fast short pure sine kick for rapid playing */
-                        s = ik_sin(vc->ph) * atk * vc->amp_env;
-                        vc->amp_env *= vc->amp_dec;
-                        vc->ph += vc->inc;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 2:
-                        s = (vc->age < 4u) ? 0.95f : (vc->age < 10u) ? -0.75f : 0.0f;
-                        break;
-                    case 3:
-                    case 4:
-                    case 5:
-                    case 7:
-                        s = ik_sin(vc->ph) * 0.68f;
-                        vc->ph += vc->inc;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    default: {
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        s = ik_svf_hp(vc, w, 0.50f, 0.70f) * 0.80f;
-                        break;
-                    }
-                }
-            } else if (kit == 5u || kit == 6u) { /* CR-78 & DUB */
-                int isdub = (kit == 6u);
-                switch (v) {
-                    case 0: {
-                        s = ik_sin(vc->ph) * atk * vc->amp_env;
-                        vc->ph += vc->inc * (1.0f + (isdub ? 1.4f : 1.8f) * vc->p_env);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 1:
-                    case 2:
-                    case 4: {
-                        s = ik_sin(vc->ph) * atk * vc->amp_env * 0.86f;
-                        vc->ph += vc->inc * (v == 2 ? (1.0f + 0.55f * vc->p_env) : 1.0f);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 3:
-                    case 5: {
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        float mod = (!isdub && v == 3) ? (0.5f + 0.5f * ik_sin((float)(vc->age & 255u) * (1.0f / 256.0f))) : 1.0f;
-                        s = ik_svf_hp(vc, w, 0.42f, 0.75f) * atk * vc->amp_env * mod * 0.78f;
-                        break;
-                    }
-                    default: {
-                        float src = isdub ? (ik_sin(vc->ph) * 0.55f + metal * 0.45f) : metal;
-                        s = ik_svf_hp(vc, src, isdub ? 0.35f : 0.52f, 0.65f) * atk * vc->amp_env * 0.82f;
-                        vc->ph += vc->inc;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                }
-            } else if (kit == 7u) { /* 8-BIT */
-                switch (v) {
-                    case 0: {
-                        float tri = (vc->ph < 0.5f) ? (vc->ph * 4.0f - 1.0f) : (3.0f - vc->ph * 4.0f);
-                        s = tri * atk * vc->amp_env * 0.88f;
-                        vc->ph += vc->inc * (1.0f + 2.8f * vc->p_env);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 1:
-                    case 5:
-                    case 6: {
-                        uint32_t mask = (v == 1) ? 7u : 3u;
-                        if ((vc->age & mask) == 0u)
-                            vc->bp = (ik_xorshift(ik) & 1u) ? 0.72f : -0.72f;
-                        s = vc->bp * atk * vc->amp_env;
-                        break;
-                    }
-                    default: {
-                        float duty = (v == 4) ? 0.25f : 0.5f;
-                        float mult = (v == 3 && vc->age > 1100u) ? 1.5f : (v == 7 && vc->age > 900u) ? 1.333f : 1.0f;
-                        s = ((vc->ph < duty) ? 0.62f : -0.62f) * atk * vc->amp_env;
-                        vc->ph += vc->inc * mult;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                }
-            } else if (kit == 8u) { /* UTOPIA (Channel 4): organic-paranoia percussion */
-                switch (v) {
-                    case 0: { /* Heartbeat deep sub-thump */
-                        s = ik_sin(vc->ph) * atk * vc->amp_env * 1.15f;
-                        vc->ph += vc->inc * (1.0f + 1.8f * vc->p_env);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 1: { /* Dry clinical wood-snare */
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        float body = ik_sin(vc->ph) * 0.65f;
-                        float snap = ik_svf_bp(vc, w, 0.34f, 0.55f) * 0.65f;
-                        s = (body + snap) * atk * vc->amp_env;
-                        vc->ph += vc->inc * (1.0f + 0.5f * vc->p_env);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 2: { /* Hollow bamboo / woodblock click */
-                        float fm = ik_sin(vc->ph + ik_sin(vc->ph2) * 0.55f * vc->amp_env);
-                        s = fm * atk * vc->amp_env * 0.92f;
-                        vc->ph += vc->inc;
-                        vc->ph2 += vc->inc * 2.756f;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                        break;
-                    }
-                    case 3: { /* Eerie metallic pipe clang */
-                        s = (ik_sin(vc->ph) * 0.6f + ik_sin(vc->ph2) * 0.4f) * atk * vc->amp_env * 0.85f;
-                        vc->ph += vc->inc;
-                        vc->ph2 += vc->inc * 1.618f;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                        break;
-                    }
-                    case 4: { /* Woody FM marimba / kalimba perc */
-                        s = ik_sin(vc->ph + ik_sin(vc->ph2) * 0.35f * vc->amp_env) * atk * vc->amp_env * 0.95f;
-                        vc->ph += vc->inc;
-                        vc->ph2 += vc->inc * 3.98f;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                        break;
-                    }
-                    case 5:
-                    case 6: { /* Breathy brushed shaker / eerie shimmer hat */
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        float src = (v == 5) ? w : (w * 0.45f + metal * 0.55f);
-                        s = ik_svf_hp(vc, src, v == 5 ? 0.45f : 0.52f, 0.72f) * atk * vc->amp_env * 0.78f;
-                        break;
-                    }
-                    default: { /* Haunting glass chime / sonar ping */
-                        s = (ik_sin(vc->ph) * 0.72f + ik_sin(vc->ph2) * 0.28f) * atk * vc->amp_env * 0.75f;
-                        vc->ph += vc->inc;
-                        vc->ph2 += vc->inc * 2.003f;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                        break;
-                    }
-                }
-            } else { /* 9: BLAZE — warm French deep house / emotional club kit */
-                switch (v) {
-                    case 0: { /* Warm velvety club kick (round 52Hz sub + smooth punch) */
-                        float body = ik_sin(vc->ph);
-                        float thump = (vc->age < 90u) ? ((float)(90u - vc->age) * (0.28f / 90.0f)) : 0.0f;
-                        s = ik_softclip((body + thump) * 1.25f) * atk * vc->amp_env;
-                        vc->ph += vc->inc * (1.0f + 2.4f * vc->p_env);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 1: { /* Soulful warm house snare */
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        float body = ik_sin(vc->ph) * 0.55f;
-                        float wire = ik_svf_bp(vc, w, 0.28f, 0.65f) * 0.85f;
-                        s = (body + wire) * atk * vc->amp_env;
-                        vc->ph += vc->inc * (1.0f + 0.6f * vc->p_env);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 2: { /* Crisp woody house rimshot */
-                        s = (ik_sin(vc->ph) * 0.75f + ik_sin(vc->ph2) * 0.25f) * atk * vc->amp_env * 0.90f;
-                        vc->ph += vc->inc;
-                        vc->ph2 += vc->inc * 0.42f;
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        if (vc->ph2 >= 1.0f) vc->ph2 -= 1.0f;
-                        break;
-                    }
-                    case 3: { /* Lush multi-burst French house club clap */
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        float bp = ik_svf_bp(vc, w, 0.16f, 0.52f);
-                        float cenv = vc->amp_env;
-                        if (vc->age < 1380u) {
-                            uint32_t m = vc->age % 460u;
-                            cenv = (1.0f - (float)m * (1.0f / 460.0f));
-                            cenv *= cenv;
-                        }
-                        s = bp * cenv * 1.28f;
-                        break;
-                    }
-                    case 4: { /* Warm melodic house conga / tom */
-                        s = ik_sin(vc->ph) * atk * vc->amp_env * 0.95f;
-                        vc->ph += vc->inc * (1.0f + 0.55f * vc->p_env);
-                        if (vc->ph >= 1.0f) vc->ph -= 1.0f;
-                        break;
-                    }
-                    case 5:
-                    case 6: { /* Silky 16th shaker / smooth off-beat open house hat */
-                        float w = ik_frand(ik) * 2.0f - 1.0f;
-                        float src = (v == 5) ? (w * 0.60f + metal * 0.40f) : (metal * 0.72f + w * 0.28f);
-                        s = ik_svf_hp(vc, src, v == 5 ? 0.54f : 0.46f, 0.72f) * atk * vc->amp_env * 0.82f;
-                        break;
-                    }
-                    default: { /* Bright house ride cymbal */
-                        s = ik_svf_bp(vc, metal, 0.44f, 0.48f) * atk * vc->amp_env * 0.88f;
-                        break;
-                    }
-                }
-            }
-
-            if (kit != 4u) {
-                vc->amp_env *= vc->amp_dec;
-                vc->p_env *= vc->p_dec;
-            }
-            s *= vc->env;
-            sL += s * vc->pan_l;
-            sR += s * vc->pan_r;
-            vc->age++;
+            if (vc->rat_left)
+                vc->rat_timer = (uint16_t)(rt - (int32_t)n + 1);
         }
-
-        sL = ik_softclip(sL) * lvl;
-        sR = ik_softclip(sR) * lvl;
-        out_l[i] += sL;
-        out_r[i] += sR;
-        if (rev_l && rev_r && rsend > 0.001f) {
-            rev_l[i] += sL * rsend;
-            rev_r[i] += sR * rsend;
+        for (i = 0; i < n; i++) {
+            float sL = ik_softclip(L[i]) * lvl, sR = ik_softclip(R[i]) * lvl;
+            out_l[c0 + i] += sL;
+            out_r[c0 + i] += sR;
+            if (rev_l && rev_r && rsend > 0.001f) {
+                rev_l[c0 + i] += sL * rsend;
+                rev_r[c0 + i] += sR * rsend;
+            }
         }
     }
 }
