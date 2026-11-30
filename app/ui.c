@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Styves Goupil */
+/* noctis-bt 3.8: FONT_T is FONT_XS's first 64 glyphs (the same Terminus 12 px, gen_font.py's two entries), byte for
+ * byte: the small one drawn from FONT_XS, its own copy (3840 B) left out of the image */
+#define FONT_T FONT_XS
 /* FRASIL's screen: RIVER. The river at night, carrying frasil.
  *   pitch is altitude above the waterline; a voice is a current carrying ice crystals, as long and as dense as it
  *   is loud; pressure warms its crystals to lamp light; FREEZE sets them into a lattice and stills the water; the
@@ -13,19 +16,31 @@
  * the value large over the river for a moment instead.
  * Part of the unity build (app.c includes it): gfx.c's canvas (cv_px, byte-swapped RGB565) is in scope. */
 
-#define C_BG RGB(0, 0, 0)               /* the night, pitch black: the most contrast (card #124) */
-#define C_STEEL RGB(38, 48, 60)          /* structure: gauge tracks */
-#define C_SLATE RGB(74, 85, 99)          /* quiet marks, the waterline */
-#define C_MIST RGB(139, 149, 164)        /* labels */
-#define C_FOG RGB(220, 227, 234)         /* values, the voices */
-#define C_LAMP RGB(242, 166, 90)         /* warm: the hand (pressure, what is being turned, what changed) */
-#define C_ICE RGB(110, 208, 255)         /* cold: the ice (PARTIALS' crystals, GLINT, FREEZE, a choice made) */
-#define C_HAZE RGB(51, 65, 79)
-#define C_SINK RGB(10, 100, 176)         /* SINK's water, a clear blue over the river */
-#define C_GLOB RGB(169, 210, 188)         /* an LFO's TARGET that is no track's: the master, the cloud, the effects */
-#define C_RED RGB(255, 56, 56)           /* a setting let go of its LFO (LFO held, a knob turned: NO LFO) */
-#define C_BATT RGB(72, 214, 120)         /* the header's battery: its charge (yellow at 30 %, C_RED at 10 %) */
-#define C_BATT_LOW RGB(255, 208, 64)
+/* noctis-bt: la tavolozza dipende dallo STILE (GLO > DISPLAY): 0 CLASSIC, 1 NIGHT, 2 CARBON (ui_pal_apply) */
+#define NPAL 15
+static const uint16_t PAL_STYLE[3][NPAL] = {{RGB(0, 0, 0), RGB(42, 48, 52), RGB(96, 108, 112), RGB(178, 188, 184), RGB(242, 246, 238), RGB(255, 108, 0), RGB(118, 255, 96), RGB(22, 30, 26), RGB(24, 112, 64), RGB(160, 224, 180), RGB(255, 36, 98), RGB(118, 255, 96), RGB(255, 224, 32), RGB(255, 224, 32), RGB(176, 140, 255)}, {RGB(12, 10, 11), RGB(44, 34, 36), RGB(116, 102, 97), RGB(182, 166, 156), RGB(238, 229, 216), RGB(204, 128, 48), RGB(92, 140, 144), RGB(26, 20, 22), RGB(52, 84, 86), RGB(160, 148, 132), RGB(172, 60, 48), RGB(92, 140, 144), RGB(214, 170, 60), RGB(216, 180, 120), RGB(150, 118, 160)}, {RGB(14, 14, 15), RGB(46, 46, 49), RGB(112, 108, 101), RGB(192, 187, 177), RGB(230, 226, 218), RGB(196, 98, 52), RGB(150, 162, 84), RGB(24, 24, 26), RGB(64, 74, 44), RGB(168, 174, 148), RGB(168, 58, 48), RGB(150, 162, 84), RGB(214, 170, 60), RGB(214, 186, 110), RGB(124, 150, 170)}};
+static uint16_t ui_pal[NPAL] = {RGB(0, 0, 0), RGB(42, 48, 52), RGB(96, 108, 112), RGB(178, 188, 184), RGB(242, 246, 238), RGB(255, 108, 0), RGB(118, 255, 96), RGB(22, 30, 26), RGB(24, 112, 64), RGB(160, 224, 180), RGB(255, 36, 98), RGB(118, 255, 96), RGB(255, 224, 32), RGB(255, 224, 32), RGB(176, 140, 255)};
+static uint8_t ui_pal_style;
+static void ui_pal_apply(void)
+{
+    uint32_t i, s = look.style % 3u;
+    for (i = 0; i < NPAL; i++)
+        ui_pal[i] = PAL_STYLE[s][i];
+    ui_pal_style = (uint8_t)s;
+}
+#define C_BG (ui_pal[0])               /* NOCTIS obsidian black */
+#define C_STEEL (ui_pal[1])          /* dark anthracite frames & tracks */
+#define C_SLATE (ui_pal[2])        /* readable quiet marks */
+#define C_MIST (ui_pal[3])        /* crisp titanium labels */
+#define C_FOG (ui_pal[4])         /* high-contrast digital ivory values */
+#define C_LAMP (ui_pal[5])          /* NOCTIS fluo orange: active knob / bass / accent */
+#define C_ICE (ui_pal[6])          /* NOCTIS acid phosphor green: shard / active / gauges */
+#define C_HAZE (ui_pal[7])
+#define C_SINK (ui_pal[8])
+#define C_GLOB (ui_pal[9])        /* global targets */
+#define C_RED (ui_pal[10])           /* NOCTIS laser magenta-red: drum / rec / alerts */
+#define C_BATT (ui_pal[11])         /* battery acid green */
+#define C_BATT_LOW (ui_pal[12])
 
 #define ML 14                            /* margins */
 #define MR 226
@@ -34,7 +49,7 @@
 #define R3 176
 #define HZ 175                           /* the waterline */
 #define HZ_HOME 116                      /* the play page's: the strata below it */
-#define TOUCH_MS 900u                    /* a turned value stays large this long */
+#define TOUCH_MS 2200u                   /* a turned value stays large this long (NOCTIS high-readability) */
 
 #include "frasil_logo.h"                 /* LOGO_W x LOGO_H, 4-bit (tools/gen_logo.py) */
 
@@ -50,14 +65,16 @@ static int32_t oy;                       /* the band being drawn: its first scre
 #define C_GLINT_TRACK C_ICE
 #endif
 #if FRS_MIDI_OUT
-#define C_MIDI_TRACK RGB(176, 140, 255)  /* MIDI's (card #164): an aurora's violet, the light above the river and not in
+#define C_MIDI_TRACK (ui_pal[14])  /* MIDI's (card #164): an aurora's violet, the light above the river and not in
                                           * it (its notes go out, nothing sounds here); apart from GLINT's blues and
                                           * LEAD's rose */
 #endif
 #if FRS_LEAD
-#define C_LEAD_TRACK RGB(255, 112, 132)  /* LEAD's (card #144): a warm rose, apart from BASS's lamp and the alerts' red */
+#define C_LEAD_TRACK (ui_pal[13])   /* NOCTIS electric yellow for LEAD */
 static uint16_t track_col(void)
 {
+    if (ik_ui.sel)
+        return C_RED;
 #if FRS_MIDI_OUT
     if (mout.sel)
         return C_MIDI_TRACK;
@@ -67,10 +84,10 @@ static uint16_t track_col(void)
 #else
 static uint16_t track_col(void) { return st.glint ? C_GLINT_TRACK : st.bass ? C_LAMP : C_FOG; }
 #endif
-static uint16_t band_col(void) { return hdr.dark ? C_BG : track_col(); }
-static uint16_t band_ink(void) { return hdr.dark ? track_col() : C_BG; }
+static uint16_t band_col(void) { return (hdr.dark || look.style) ? C_BG : track_col(); }
+static uint16_t band_ink(void) { return (hdr.dark || look.style) ? track_col() : C_BG; }
 #define C_ONBAND band_ink()
-static uint16_t head_red(void) { return hdr.dark ? C_RED : RGB(170, 16, 16); }   /* a red word on it (NO LFO) */
+static uint16_t head_red(void) { return (hdr.dark || look.style) ? C_RED : RGB(170, 16, 16); }   /* a red word on it (NO LFO) */
 
 static struct {
     uint32_t field_at, frames, fps_at, fps;
@@ -122,6 +139,10 @@ static inline void bl(int32_t x, int32_t y, uint16_t c, int32_t a)   /* screen c
 #if APP_CPU_LINE
 static void cl_band_start(void);
 #endif
+/* noctis-bt NIGHT: i colori delle manopole e dei testi */
+static const uint16_t NIGHT_K[4] = {RGB(163, 58, 47), RGB(79, 124, 128), RGB(185, 169, 141), RGB(196, 122, 44)};
+#define ST_BONE RGB(236, 228, 216)
+#define ST_TXT RGB(222, 212, 200)        /* i nomi: quasi bianchi */
 static void band(int32_t y0, int32_t h)
 {
 #if APP_CPU_LINE
@@ -200,10 +221,10 @@ static uint8_t ui_off;                   /* a setting whose effect is off is bei
 static void gauge(int32_t x, int32_t y, int32_t w, float v, uint16_t fill)
 {
     int32_t n = (int32_t)(v * (float)w + 0.5f);
-    n = clamp(n, 1, w);
-    hline(x, x + w - 1, y, C_STEEL);
-    hline(x, x + n - 1, y, fill);
-    cv_rect(x + n - 1, y - 2 - oy, 1, 5, ui_off ? C_SLATE : C_FOG);
+    n = clamp(n, 2, w);
+    cv_rect(x, y - 2 - oy, w, 5, C_STEEL);
+    cv_rect(x, y - 2 - oy, n, 5, fill);
+    cv_rect(x + n - 2, y - 3 - oy, 2, 7, ui_off ? C_SLATE : C_WHITE);
 }
 
 /* an LFO's AMOUNT, slot's (0 .. 11): x1.00 at the middle, x0.00 at the left, x5.00 at the right; filled from the middle
@@ -269,16 +290,24 @@ static void amt_head(uint32_t slot, uint16_t fg, uint16_t soft)
  * from its top); none: 0 .. -1 */
 static void glyph_ink(const felucca_font_t *f, char ch, int32_t *x0, int32_t *x1, int32_t *y0, int32_t *y1)
 {
-    uint32_t gi = glyph(f, (uint8_t)ch), w = f->bw[gi], bpr = (w + 1u) / 2u, gx, gy;
+    uint32_t gi = glyph(f, (uint8_t)ch), w = f->bw[gi], bpr = (w + 1u) / 2u, gx, gy, rows = f->h, left = 0, top = 0;
     const uint8_t *gd = f->data + f->off[gi];
+#ifdef FONT_TRIM                         /* (noctis-bt 3.9: fm1.toml font_trim, the glyph its lit box: left, top, rows) */
+    left = gd[0];
+    top = gd[1];
+    rows = gd[2];
+    gd += 3;
+#endif
     *x0 = *y0 = 0;
     *x1 = *y1 = -1;
-    for (gy = 0; gy < f->h; gy++)
+    for (gy = 0; gy < rows; gy++)
         for (gx = 0; gx < w; gx++) {
             uint32_t a = gd[gy * bpr + gx / 2u];
             a = (gx & 1u) ? (a & 15u) : (a >> 4);
             if (a < 8u)
                 continue;
+            gx += left;                  /* (as the whole bitmap has it) */
+            gy += top;
             if (*x1 < 0 || (int32_t)gx < *x0)
                 *x0 = (int32_t)gx;
             if ((int32_t)gx > *x1)
@@ -286,6 +315,8 @@ static void glyph_ink(const felucca_font_t *f, char ch, int32_t *x0, int32_t *x1
             if (*y1 < 0)
                 *y0 = (int32_t)gy;
             *y1 = (int32_t)gy;
+            gx -= left;
+            gy -= top;
         }
 }
 
@@ -337,11 +368,17 @@ static void badge_of(int32_t cx, int32_t cy, int p, int enc)
         badge(cx, cy, (char)('1' + enc - EN_K1), 1);
         return;
     }
-    for (i = 0; i < 4u; i++)
-        if (page_knob(fm.page, i) == p) {
+    for (i = 0; i < 4u; i++) {
+        uint32_t q = (uint32_t)page_knob(fm.page, i);
+#if FRS_LSEQ
+        if (mdi == MD_LEADI && q >= K_LS0 && q < K_LSN)   /* (the LEAD's SEQ knobs drawn as MIDI's: app/lseq.c) */
+            q = q - K_LS0 + K_MD0;
+#endif
+        if (q == (uint32_t)p) {
             badge(cx, cy, (char)('1' + i), 1);
             return;
         }
+    }
 #if FRS_LEAD
     if (fm.page == PG_NUAGE3 && p == P_PN_CLOUD) {   /* (CLOUD III's K4, OCT- held: its PAN) */
         badge(cx, cy, '4', 1);
@@ -412,7 +449,7 @@ static void value_big(int32_t x, int32_t y, int p, int32_t maxw, const felucca_f
         u[-1] = 0;
     w = text_w(fv, t);
     if (u)
-        uw = 4 + text_w(&FONT_XS, u);
+        uw = 4 + text_w(&FONT_S, u);
     if (xs)                              /* (the ×: a third of the font, 3/8 of it down, a gap after) */
         xw = (int32_t)fv->h / 3 + 3;
     if (xw + w + uw > maxw) {
@@ -428,7 +465,7 @@ static void value_big(int32_t x, int32_t y, int p, int32_t maxw, const felucca_f
         times_mark(x, y + (int32_t)fv->h * 3 / 8, (int32_t)fv->h / 3, c);
     x = cv_text(x + xw, y - oy, fv, t, c);
     if (u)
-        cv_text(x + 4, y + (int32_t)fv->h - (int32_t)FONT_XS.h - 1 - oy, &FONT_XS, u, C_MIST);
+        cv_text(x + 4, y + (int32_t)fv->h - (int32_t)FONT_S.h - 1 - oy, &FONT_S, u, C_MIST);
 }
 
 /* ------------------------------------------------------------ the river --- */
@@ -1047,10 +1084,20 @@ static int oct_big(void) { return fm.oct_at && plat_ms() - fm.oct_at < TOUCH_MS 
  * page between two EDIT pages; 2.5's way again, which 3.0's "the track large a moment" had undone) */
 static int overlay_on(void)
 {
+    if (look.zoom_off)                   /* noctis-bt: DISPLAY > ZOOM NO */
+        return 0;
 #if FRS_MIDI_OUT
     if (mout_big())                      /* (MIDI's CHANNEL or OCTAVE, by B or C) */
         return 1;
 #endif
+    if (touched_now() && ctl_at && plat_ms() - ctl_at < TOUCH_MS && fm.touched_enc == 0xFFu) {   /* noctis-bt 3.8: a
+                                          * controller's knob, its setting large unless it is on the page */
+        uint32_t k;
+        for (k = 0; k < 4u; k++)
+            if (page_knob(fm.page, k) == fm.touched)
+                return 0;
+        return 1;
+    }
     return touched_now() && ((fm.page == PG_SON && !is_layer(fm.touched)) ||
                              (fm.touched_enc < EN_K1 && is_macro(fm.touched) && fm.touched != P_KB));
 }
@@ -1120,18 +1167,23 @@ static void strata(float dim)
  * sequence */
 static const char *keys_word(void)
 {
+    if (ik_ui.sel)
+        return "DRUM";
 #if FRS_MIDI_OUT
     if (mout.sel)
         return md[MD_REC] == 2u ? "LIVE" : md[MD_REC] == 1u ? "STEP" : "MIDI";   /* (its take: card #169) */
 #endif
-#if FRS_LEAD
+#if FRS_LSEQ
+    if (st.lead)
+        return ls_rec() == 2u ? "LIVE" : ls_rec() == 1u ? "STEP" : "LEAD";   /* (its take: app/lseq.c) */
+#elif FRS_LEAD
     if (st.lead)
         return "LEAD";
 #endif
     uint32_t r = st.v[st.glint ? P_SQ_REC : st.bass ? P_BQ_REC : P_DQ_REC];
     if (r)
         return r == 2u ? "LIVE" : "STEP";
-    return st.glint ? "GLINT" : st.bass ? "BASS" : "DRONE";
+    return st.glint ? "AURA" : st.bass ? "BASS" : "DRONE";
 }
 
 /* the header's corner on a SEQ page of the track selected: the title says the track, so the corner says how to clear: the
@@ -1224,9 +1276,9 @@ static void page_dots(void)
                 i = n;
         }
     }
-    if (PAGES[fm.page].button == B_HOME) {   /* (its last, the logo) */
+    if (PAGES[fm.page].button == B_HOME) {   /* (HOME order: NOCTIS, MIXER, KEYS, CLOUD SEND, TRACKS LINK, LOGO) */
         n = 6;
-        i = fm.page == PG_KEYS ? 2u : fm.page == PG_MIXER ? 3u : fm.page == PG_CSEND ? 4u : fm.page == PG_LINK ? 5u : 1u;
+        i = fm.page == PG_MIXER ? 2u : fm.page == PG_KEYS ? 3u : fm.page == PG_CSEND ? 4u : fm.page == PG_LINK ? 5u : 1u;
     }
     if (n < 2u)
         return;
@@ -1726,7 +1778,7 @@ static void roll_tick(roll_t *r, uint32_t now)
     r->px += (uint32_t)r->w * ROLL_H;
 }
 
-/* the battery (#125, app.c batt), in the header's right margin: 6 x 12, its body from the titles' capitals' top to
+/* the battery (#125, app.c nbatt), in the header's right margin: 6 x 12, its body from the titles' capitals' top to
  * their baseline (rows 10 .. 20), its tip 2 wide on row 9, its two bottom corners off (the band's colour, band); its
  * frame in ink (the band's: the letters'); inside (4 x 9), the charge from the bottom (at least a row), the rest
  * C_SLATE. None: nothing */
@@ -1734,11 +1786,11 @@ static void batt_draw(uint16_t band, uint16_t ink)
 {
     int32_t n;
     uint16_t c;
-    if (batt.pct < 0)
+    if (nbatt.pct < 0)
         return;
-    n = ((int32_t)batt.pct * 9 + 50) / 100;
+    n = ((int32_t)nbatt.pct * 9 + 50) / 100;
     n = n < 1 ? 1 : n;
-    c = batt.zone == 2u ? C_RED : batt.zone ? C_BATT_LOW : C_BATT;
+    c = nbatt.zone == 2u ? C_RED : nbatt.zone ? C_BATT_LOW : C_BATT;
     cv_rect(230, 10 - oy, 6, 11, ink);
     bl(230, 20, band, 32);
     bl(235, 20, band, 32);
@@ -1955,7 +2007,7 @@ static void header(void)
         int32_t wf = text_tw(&FONT_XS, "FREEZE", 1) + 8;
         if (xr - wf + 1 >= xt + 6) {
             cv_rect(xr - wf + 1, 7, wf, 16, C_ONBAND);
-            text_t(xr - wf + 5, 9, &FONT_XS, "FREEZE", hdr.dark ? C_BG : C_ICE, 1);
+            text_t(xr - wf + 5, 9, &FONT_XS, "FREEZE", (hdr.dark || look.style) ? C_BG : C_ICE, 1);
             xr -= wf + 7;
         } else if (fm.page == PG_SON) {  /* (a long name: a flake) */
             int32_t k, cx = xr - 4;
@@ -2063,14 +2115,57 @@ static int param_off(int p)
            (p >= P_TP_SAT && p <= P_TP_TRACKS && !st.v[P_TP_ON]);
 }
 
+/* noctis-bt: un nome di parametro sempre a 16 px (FONT_S), accorciato se non ci sta: mai più a 12 px */
+static void label_s(int32_t x, int32_t y, int32_t maxw, const char *s, uint16_t c)
+{
+    char b[24];
+    uint32_t n = 0;
+    while (s[n] && n < sizeof b - 1u) {
+        b[n] = s[n];
+        n++;
+    }
+    b[n] = 0;
+    while (n > 1u && text_w(&FONT_S, b) > maxw)
+        b[--n] = 0;
+    text_t(x, y, &FONT_S, b, c, 0);
+}
 static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its name, its value, a gauge or its
                                                               * choices, w wide */
 {
     int hot, f, ext;
+#if FRS_LSEQ
+    if (p >= (int)K_LS0 && p < (int)K_LSN) {   /* noctis-bt 3.7: the LEAD's SEQ, drawn as MIDI's (app/lseq.c) */
+        mdin_t *was = mdi;
+        mdi = MD_LEADI;
+        cell_w(x, y, p - (int)K_LS0 + (int)K_MD0, w);
+        mdi = was;
+        return;
+    }
+#endif
+    if (p == (int)K_SQARPX) {            /* noctis-bt 3.9: PER STEP, AURA's SEQ through ARP (slate, SEQ not on with it) */
+        char t[2] = "1";
+        int32_t e;
+        hot = look.at && look.at_p == (uint32_t)p && plat_ms() - look.at < TOUCH_MS;
+        t[0] = (char)('0' + sq_arpx);
+        badge_of(x + 7, y + 7, p, -1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, "PER STEP", hot ? C_LAMP : C_MIST);
+        e = cv_text(x, y + 15 - oy, &FONT_M, t, sq_arps() ? C_ICE : C_SLATE);
+        cv_text(e + 4, y + 15 + (int32_t)FONT_M.h - (int32_t)FONT_S.h - 1 - oy, &FONT_S, sq_arpx > 1u ? "NOTES" : "NOTE", C_MIST);
+        steps(x + 1, y + 41, w, 4u, sq_arpx - 1u);
+        return;
+    }
+    if (p == (int)K_RECMODE) {           /* noctis-bt 3.7: REC MODE, OVERDUB or FROM ZERO */
+        hot = look.at && look.at_p == (uint32_t)p && plat_ms() - look.at < TOUCH_MS;
+        badge_of(x + 7, y + 7, p, -1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, "REC MODE", hot ? C_LAMP : C_MIST);
+        cv_text(x, y + 15 - oy, &FONT_B, recmode ? "FROM ZERO" : "OVERDUB", recmode ? C_ICE : C_FOG);
+        steps(x + 1, y + 41, w, 2u, recmode);
+        return;
+    }
     if (p == (int)K_ARP || p == (int)K_SEQ) {   /* ARP's and SEQ's ON, OFF */
         int on = ways_on(PAGES[fm.page].track, p == (int)K_ARP ? SQT_ARP : SQT_SEQ);
         badge_of(x + 7, y + 7, p, -1);
-        text_t(x + BADGE_W, y, &FONT_XS, p == (int)K_ARP ? "ARP" : "SEQUENCE", C_MIST, 1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, p == (int)K_ARP ? "ARP" : "SEQUENCE", C_MIST);
         cv_text(x, y + 15 - oy, &FONT_M, on ? "ON" : "OFF", on ? C_ICE : C_MIST);
         steps(x + 1, y + 41, w, 2u, (uint32_t)on);
         return;
@@ -2084,9 +2179,9 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         t[1] = (char)(saver.min >= 10u ? '0' + saver.min % 10u : 0);
         t[2] = 0;
         badge_of(x + 7, y + 7, p, -1);
-        text_t(x + BADGE_W, y, &FONT_XS, "IDLE TIME", ui_off ? (hot ? C_MIST : C_SLATE) : hot ? C_LAMP : C_MIST, 1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, "IDLE TIME", ui_off ? (hot ? C_MIST : C_SLATE) : hot ? C_LAMP : C_MIST);
         e = cv_text(x, y + 15 - oy, &FONT_M, t, ui_off ? C_SLATE : C_FOG);
-        cv_text(e + 4, y + 15 + (int32_t)FONT_M.h - (int32_t)FONT_XS.h - 1 - oy, &FONT_XS, "MIN", ui_off ? C_SLATE : C_MIST);
+        cv_text(e + 4, y + 15 + (int32_t)FONT_M.h - (int32_t)FONT_S.h - 1 - oy, &FONT_S, "MIN", ui_off ? C_SLATE : C_MIST);
         gauge(x, y + 41, w, (float)(saver.min - 1u) / 59.0f, ui_off ? C_SLATE : hot ? C_LAMP : C_MIST);
         ui_off = 0;
         return;
@@ -2095,10 +2190,115 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         int line = shape_line();
         hot = shape_hot();
         badge_of(x + 7, y + 7, p, -1);
-        text_t(x + BADGE_W, y, &FONT_XS, page_shape(fm.page) == 4 ? "F.ATK SHAPE" : "ATTACK SHAPE", hot ? C_LAMP : C_MIST,
-               1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, page_shape(fm.page) == 4 ? "F.SHAPE" : "SHAPE", hot ? C_LAMP : C_MIST);
         cv_text(x, y + 15 - oy, &FONT_M, line ? "LINE" : "CURVE", C_FOG);
         steps(x + 1, y + 41, w, 2u, (uint32_t)line);
+        return;
+    }
+    if (p >= (int)K_KEYLEDS && p <= (int)K_LED_DRUM) {
+        static const char *const LMODE[3] = {"TRACK", "HARMONY", "DRN+BS"};
+        static const char *const LLVL[4] = {"OFF", "LOW", "MID", "MAX"};
+        static const char *const LNM[4] = {"MODE", "SCALE LVL", "NOTE LVL", "DRUM LVL"};
+        uint32_t idx = (uint32_t)(p - (int)K_KEYLEDS);
+        uint32_t val = idx == 0u ? ik_ui.leds_mode : idx == 1u ? ik_ui.scale_lvl : idx == 2u ? ik_ui.note_lvl : ik_ui.drum_lvl;
+        hot = ik_ui.at && ik_ui.at_p == (prm_t)p && plat_ms() - ik_ui.at < TOUCH_MS;
+        hline(x, x + w - 1, y - 3, hot ? C_LAMP : C_STEEL);
+        badge_of(x + 7, y + 7, p, -1);
+        text_t(x + BADGE_W, y - 1, &FONT_S, LNM[idx], hot ? C_LAMP : C_MIST, 0);
+        cv_text(x, y + 16 - oy, &FONT_B, idx == 0u ? LMODE[val % 3u] : LLVL[val & 3u],
+                val ? C_ICE : C_SLATE);
+        steps(x + 1, y + 43, w, idx == 0u ? 3u : 4u, idx == 0u ? (val % 3u) : (val & 3u));
+        return;
+    }
+    if (p == (int)K_IK_MALL || p == (int)K_IK_MTOG) {
+        ikeda_engine_t *ik = noctis_ikeda();
+        hot = ik_ui.at && ik_ui.at_p == (prm_t)p && plat_ms() - ik_ui.at < TOUCH_MS;
+        hline(x, x + w - 1, y - 3, hot ? C_LAMP : C_STEEL);
+        badge_of(x + 7, y + 7, p, -1);
+        if (p == (int)K_IK_MALL) {
+            uint32_t active = 0u, vi;
+            char b[10];
+            for (vi = 0; vi < IKEDA_NVOICES; vi++)
+                if (!(ik->mute_mask & (1u << vi)))
+                    active++;
+            b[0] = 0;
+            int_text((int32_t)active, b);
+            text_cat(b, " / 12");
+            text_t(x + BADGE_W, y - 1, &FONT_S, "VOICES", hot ? C_LAMP : C_MIST, 0);
+            cv_text(x, y + 16 - oy, &FONT_M, b, active == 1u ? C_LAMP : C_ICE);
+            gauge(x, y + 43, w, (float)(active ? active - 1u : 0u) / 11.0f, hot ? C_LAMP : C_ICE);
+        } else {
+            int muted = (ik->mute_mask >> (ik_ui.voice % IKEDA_NVOICES)) & 1u;
+            text_t(x + BADGE_W, y - 1, &FONT_S, "STATE", hot ? C_LAMP : C_MIST, 0);
+            cv_text(x, y + 16 - oy, &FONT_M, muted ? "MUTE" : "ON", muted ? C_RED : C_ICE);
+            steps(x + 1, y + 43, w, 2u, muted ? 0u : 1u);
+        }
+        return;
+    }
+    if (p >= (int)K_IK_TUNE && p <= (int)K_IK_TRST) {
+        ikeda_engine_t *ik = noctis_ikeda();
+        hot = ik_ui.at && ik_ui.at_p == (prm_t)p && plat_ms() - ik_ui.at < TOUCH_MS;
+        hline(x, x + w - 1, y - 3, hot ? C_LAMP : C_STEEL);
+        badge_of(x + 7, y + 7, p, -1);
+        if (p == (int)K_IK_TUNE) {
+            int32_t tv = ik->v_tune[ik_ui.voice];
+            char b[10];
+            b[0] = 0;
+            if (tv > 0) text_cat(b, "+");
+            int_text(tv, b + strlen_(b));
+            text_cat(b, " ST");
+            text_t(x + BADGE_W, y - 1, &FONT_S, "TUNE", hot ? C_LAMP : C_MIST, 0);
+            cv_text(x, y + 16 - oy, &FONT_M, b, tv ? C_ICE : C_WHITE);
+            gauge(x, y + 43, w, (float)(tv + 12) / 24.0f, hot ? C_LAMP : C_ICE);
+        } else if (p == (int)K_IK_DECAY) {
+            uint32_t dv = ik->v_decay[ik_ui.voice];
+            char b[10];
+            b[0] = 0;
+            int_text((int32_t)dv, b);
+            text_cat(b, "%");
+            text_t(x + BADGE_W, y - 1, &FONT_S, "DECAY", hot ? C_LAMP : C_MIST, 0);
+            cv_text(x, y + 16 - oy, &FONT_M, b, dv != 100u ? C_LAMP : C_WHITE);
+            gauge(x, y + 43, w, (float)(dv - 25u) / 175.0f, hot ? C_LAMP : C_ICE);
+        } else {
+            text_t(x + BADGE_W, y - 1, &FONT_S, "RESET", hot ? C_LAMP : C_MIST, 0);
+            cv_text(x, y + 16 - oy, &FONT_B, "L:1  R:ALL", hot ? C_LAMP : C_MIST);
+            hline(x, x + w - 1, y + 43, C_STEEL);
+        }
+        return;
+    }
+    if (p >= (int)K_IK_VOICE && p <= (int)K_IK_ACT) {
+        static const char *const VNAME[12] = {"KICK", "SNARE", "L.TOM", "CLAP", "PERC1", "C.HAT", "O.HAT", "RIDE", "M.TOM", "H.TOM", "CRASH", "PERC2"};
+        static const char *const PNAME[12] = {"SUB L", "SUB S", "CLICK", "CUT4K", "SIN1K", "SIN10", "TICK", "PING", "SUB 2", "SUB 3", "CUT14", "PULSE"};
+        static const char *const HNAME[3] = {"OFF", "HIT", "ACC"};
+        static const char *const ANAME[4] = {"TURN", "CLR ROW", "CLR ALL", "RANDOM"};
+        ikeda_engine_t *ik = noctis_ikeda();
+        uint32_t vi = ik_ui.voice % IKEDA_NVOICES;
+        hot = ik_ui.at && ik_ui.at_p == (prm_t)p && plat_ms() - ik_ui.at < TOUCH_MS;
+        hline(x, x + w - 1, y - 3, hot ? C_LAMP : C_STEEL);
+        badge_of(x + 7, y + 7, p, -1);
+        if (p == (int)K_IK_VOICE) {
+            text_t(x + BADGE_W, y - 1, &FONT_S, "VOICE", hot ? C_LAMP : C_MIST, 0);
+            cv_text(x, y + 16 - oy, &FONT_M, (ik->kit % 10u) == 4u ? PNAME[vi] : VNAME[vi], C_WHITE);
+            steps(x + 1, y + 43, w, IKEDA_NVOICES, vi);
+        } else if (p == (int)K_IK_STEP) {
+            char stp[4];
+            stp[0] = (char)('0' + (ik_ui.step + 1u) / 10u);
+            stp[1] = (char)('0' + (ik_ui.step + 1u) % 10u);
+            stp[2] = 0;
+            text_t(x + BADGE_W, y - 1, &FONT_S, "STEP", hot ? C_LAMP : C_MIST, 0);
+            cv_text(x, y + 16 - oy, &FONT_M, stp, C_LAMP);
+            gauge(x, y + 43, w, (float)ik_ui.step / 31.0f, C_LAMP);
+        } else if (p == (int)K_IK_HIT) {
+            uint32_t hv = (uint32_t)((ik->rows[ik_ui.voice] >> (uint32_t)(ik_ui.step * 2u)) & 3u);
+            if (hv > 2u) hv = 2u;
+            text_t(x + BADGE_W, y - 1, &FONT_S, "HIT", hot ? C_LAMP : C_MIST, 0);
+            cv_text(x, y + 16 - oy, &FONT_M, HNAME[hv], hv == 2u ? C_RED : hv == 1u ? C_ICE : C_SLATE);
+            steps(x + 1, y + 43, w, 3u, hv);
+        } else {
+            text_t(x + BADGE_W, y - 1, &FONT_S, "CLR/RND", hot ? C_LAMP : C_MIST, 0);
+            cv_text(x, y + 16 - oy, &FONT_B, ANAME[ik_ui.act & 3u], hot ? C_LAMP : C_MIST);
+            hline(x, x + w - 1, y + 43, C_STEEL);
+        }
         return;
     }
     if (p >= (int)K_LINK && p <= (int)K_LK0 + 3) {   /* TRACKS LINK's (card #212): FOLLOW DRONE, BASS; a track NO LINK,
@@ -2108,17 +2308,31 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         const char *v = p == (int)K_LINK ? (on ? "BASS" : "DRONE") : on ? "LINKED" : "NO LINK";
         hot = link_hot((uint32_t)p);
         badge_of(x + 7, y + 7, p, -1);
-        text_t(x + BADGE_W, y, &FONT_XS, p == (int)K_LINK ? "FOLLOW" : LK_NAME[t], hot ? C_LAMP : C_MIST, 1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, p == (int)K_LINK ? "FOLLOW" : LK_NAME[t], hot ? C_LAMP : C_MIST);
         cv_text(x, y + 15 - oy, text_w(&FONT_M, v) > w + 4 ? &FONT_B : &FONT_M, v,
                 p == (int)K_LINK ? C_FOG : on ? C_ICE : C_MIST);
         steps(x + 1, y + 41, w, 2u, (uint32_t)on);
+        return;
+    }
+    if (p == (int)K_STYLE || p == (int)K_ZOOM || p == (int)K_VIEW) {   /* noctis-bt: DISPLAY, STYLE, ZOOM, VIEW */
+        static const char *const SN[LOOK_NSTYLE] = {"CLASSIC", "NIGHT", "CARBON"};
+        const char *v = p == (int)K_STYLE ? SN[look.style % LOOK_NSTYLE] : p == (int)K_VIEW ? (look.page_view ? "PAGE" : "PARAM")
+                      : look.zoom_off ? "OFF" : "ON";
+        hot = look.at && look.at_p == (uint32_t)p && plat_ms() - look.at < TOUCH_MS;
+        badge_of(x + 7, y + 7, p, -1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, p == (int)K_STYLE ? "STYLE" : p == (int)K_VIEW ? "VIEW" : "ZOOM", hot ? C_LAMP : C_MIST);
+        cv_text(x, y + 15 - oy, text_w(&FONT_M, v) > w + 4 ? &FONT_B : &FONT_M, v, C_FOG);
+        if (p == (int)K_STYLE)
+            steps(x + 1, y + 41, w, LOOK_NSTYLE, look.style);
+        else
+            steps(x + 1, y + 41, w, 2u, p == (int)K_VIEW ? look.page_view : !look.zoom_off);
         return;
     }
     if (p == (int)K_HEAD) {              /* SCREEN's HEADER: INVERT, DARK */
         const char *v = hdr.dark ? "DARK" : "INVERT";
         hot = hdr.at && plat_ms() - hdr.at < TOUCH_MS;
         badge_of(x + 7, y + 7, p, -1);
-        text_t(x + BADGE_W, y, &FONT_XS, "HEADER", hot ? C_LAMP : C_MIST, 1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, "HEADER", hot ? C_LAMP : C_MIST);
         cv_text(x, y + 15 - oy, text_w(&FONT_M, v) > w + 4 ? &FONT_B : &FONT_M, v, C_FOG);
         steps(x + 1, y + 41, w, 2u, hdr.dark);
         return;
@@ -2129,7 +2343,7 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         hot = ldch_at && plat_ms() - ldch_at < TOUCH_MS;
         value_text(P_CH_BASS, st.ldch, t);   /* (a channel's words: OFF, 1 .. 16, OMNI) */
         badge_of(x + 7, y + 7, p, -1);
-        text_t(x + BADGE_W, y, &FONT_XS, "LEAD CH", hot ? C_LAMP : C_MIST, 1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, "LEAD CH", hot ? C_LAMP : C_MIST);
         cv_text(x, y + 15 - oy, text_w(&FONT_M, t) > w + 4 ? &FONT_B : &FONT_M, t, C_FOG);
         gauge(x, y + 41, w, (float)st.ldch / (float)PD[P_CH_BASS].max, hot ? C_LAMP : C_MIST);
         return;
@@ -2144,9 +2358,9 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         t[2] = (char)('0' + a4.hz % 10u);
         t[3] = 0;
         badge_of(x + 7, y + 7, p, -1);
-        text_t(x + BADGE_W, y, &FONT_XS, "TUNE A4", hot ? C_LAMP : C_MIST, 1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, "TUNE A4", hot ? C_LAMP : C_MIST);
         e = cv_text(x, y + 15 - oy, &FONT_M, t, C_FOG);
-        cv_text(e + 4, y + 15 + (int32_t)FONT_M.h - (int32_t)FONT_XS.h - 1 - oy, &FONT_XS, "HZ", C_MIST);
+        cv_text(e + 4, y + 15 + (int32_t)FONT_M.h - (int32_t)FONT_S.h - 1 - oy, &FONT_S, "HZ", C_MIST);
         gauge(x, y + 41, w, (float)(a4.hz - A4_LO) / (float)(A4_HI - A4_LO), hot ? C_LAMP : C_MIST);
         return;
     }
@@ -2158,7 +2372,7 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         hot = mout.at && mout.at_p == (prm_t)p && plat_ms() - mout.at < TOUCH_MS;
         mout_text((uint32_t)p, t);
         badge_of(x + 7, y + 7, p, -1);
-        text_t(x + BADGE_W, y, &FONT_XS, mout_name((uint32_t)p), hot ? C_LAMP : C_MIST, 1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, mout_name((uint32_t)p), hot ? C_LAMP : C_MIST);
         cv_text(x, y + 15 - oy, text_w(&FONT_M, t) > w + 4 ? &FONT_B : &FONT_M, t, C_FOG);
         if (p == (int)K_MO_CH)
             gauge(x, y + 41, w, (float)mout.ch / 15.0f, hot ? C_LAMP : C_MIST);
@@ -2178,7 +2392,7 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
             ui_off = 2;
         md_text(i, t);
         badge_of(x + 7, y + 7, p, -1);
-        text_t(x + BADGE_W, y, &FONT_XS, md_name(i), ui_off == 2 ? (hot ? C_MIST : C_SLATE) : hot ? C_LAMP : C_MIST, 1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, md_name(i), ui_off == 2 ? (hot ? C_MIST : C_SLATE) : hot ? C_LAMP : C_MIST);
         cv_text(x, y + 15 - oy, text_w(&FONT_M, t) > w + 4 ? &FONT_B : &FONT_M, t, ui_off ? C_SLATE : C_FOG);
         if (md_notes_why(i))
             text_t(x + 22, y + 36, &FONT_XS, md_notes_why(i), C_MIST, 1);
@@ -2196,10 +2410,16 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
     f = PD[p].fmt;
     ext = p == P_TEMPO && ext_bpm();     /* TEMPO (EXT): its value and gauge slate, its name read as any */
     ui_off = (uint8_t)(param_off(p) || ext);
+    /* NOCTIS high-contrast framed parameter card */
+    hline(x, x + w - 1, y - 3, hot ? C_LAMP : C_STEEL);
     badge_of(x + 7, y + 7, p, -1);
-    text_t(x + BADGE_W, y, &FONT_XS, cell_name(p), ext ? C_MIST : ui_off ? (hot ? C_MIST : C_SLATE) : hot ? C_LAMP : C_MIST, 1);
-    value_big(x, y + 15, p, w + 4, &FONT_M, ui_off ? C_SLATE : ng.on && ng.pick && ng.p == (prm_t)p ? C_LAMP
-                                            : f == F_LTGT ? tgt_col(st.v[p]) : C_FOG, 0);   /* (picked under OCT-: lamp) */
+    {
+        const char *cn = cell_name(p);
+        uint16_t lc = ext ? C_MIST : ui_off ? (hot ? C_MIST : C_SLATE) : hot ? C_LAMP : C_MIST;
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, cn, lc);
+    }
+    value_big(x, y + 16, p, w + 4, &FONT_M, ui_off ? C_SLATE : hot ? C_LAMP : ng.on && ng.pick && ng.p == (prm_t)p ? C_LAMP
+                                            : f == F_LTGT ? tgt_col(st.v[p]) : C_WHITE, 0);   /* (large crisp value) */
     if (notes_why(p))
         text_t(x + 22, y + 36, &FONT_XS, notes_why(p), C_MIST, 1);
     if (f == F_LTGT) {                   /* (a TARGET: a name, in its track's colour, no scale; its AMOUNT under it, from
@@ -2208,17 +2428,17 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         int amt = plat_ms() < say.msg_until && say.amt == slot + 1u;
         ui_off = 0;
         if (slot < 12u && st.v[p] && (amt || st.v[P_L1_AMT1 + slot] != PD[P_L1_AMT1 + slot].def))
-            gauge_amt(x, y + 41, w, slot, C_STEEL, amt ? C_LAMP : C_MIST, C_SLATE);
+            gauge_amt(x, y + 43, w, slot, C_STEEL, amt ? C_LAMP : C_ICE, C_SLATE);
         return;
     }
     if (PD[p].max <= 16u && f != F_PCT)
-        steps(x + 1, y + 41, w, PD[p].max + 1u, pv_shown(p));
+        steps(x + 1, y + 43, w, PD[p].max + 1u, pv_shown(p));
     else if (times_p(p))                 /* (a factor: from its x1.00) */
-        gauge_times(x, y + 41, w, p, ui_off ? C_SLATE : hot ? C_LAMP : C_MIST);
+        gauge_times(x, y + 43, w, p, ui_off ? C_SLATE : hot ? C_LAMP : C_ICE);
     else
-        gauge(x, y + 41, w, step_len_p(p) >= 0 ? (st.v[step_len_p(p)] ? (float)st.v[p] / (float)st.v[step_len_p(p)] : 0.0f)
+        gauge(x, y + 43, w, step_len_p(p) >= 0 ? (st.v[step_len_p(p)] ? (float)st.v[p] / (float)st.v[step_len_p(p)] : 0.0f)
                                                : (float)pv_shown(p) / (float)PD[p].max,
-              ui_off ? C_SLATE : hot ? C_LAMP : C_MIST);
+              ui_off ? C_SLATE : hot ? C_LAMP : C_ICE);
     ui_off = 0;
     if (mod_of((uint32_t)p) != 0.0f && PD[p].max > 16u) {   /* an LFO on it: where it is now, in ice */
         float m = vh(p) + mod_of((uint32_t)p), u;
@@ -2283,6 +2503,16 @@ static void rec_band(int32_t xa, int32_t xb, int32_t y0, int32_t y1, uint16_t c)
 #else
 #define SEQ2_MIDI NPAGES
 #endif
+static void seq_scope(int bs);
+#if FRS_LSEQ
+static void seq_scope_lead(void)         /* noctis-bt 3.7: the LEAD's steps, as MIDI's */
+{
+    mdin_t *was = mdi;
+    mdi = MD_LEADI;
+    seq_scope(2);
+    mdi = was;
+}
+#endif
 static void seq_scope(int bs)            /* (bs: 0 GLINT's, 1 the bass's, 2 MIDI's) */
 {
     const uint8_t *q = bs ? bnote : seq;
@@ -2298,9 +2528,13 @@ static void seq_scope(int bs)            /* (bs: 0 GLINT's, 1 the bass's, 2 MIDI
     int sounding = bs ? bass_note >= 0 : sq.sounding >= 0, held = bs == 1 && on && bq.tn >= 0 && bseq_playing();
     float into = bs ? bq.t : seq_grid(grid.tick) - (float)sq.n * (float)w;   /* (clocks into the step playing) */
 #if FRS_MIDI_OUT
-    if (bs == 2) {                       /* MIDI's (card #169: app/mseq.c), its violet */
+    if (bs == 2) {                       /* MIDI's (card #169: app/mseq.c), its violet; the LEAD's (lseq.c), its own */
         q = mseq;
+#if FRS_LSEQ
+        lit = mdi == MD_LEADI ? C_LEAD_TRACK : C_MIDI_TRACK;
+#else
         lit = C_MIDI_TRACK;
+#endif
         steps = set_n = n = md_len();
         cols = (n + 3u) / 4u * 4u;
         w = ARP_TICKS[md[MD_RATE] % 10u];
@@ -3289,8 +3523,8 @@ static void routing_scope(void)
     {                                        /* LOFI's block, its MEDIA's name (TAPE, VINYL, AM, PHONE: card #229); after
                                               * the return, its left edge where TAPE's was (169: PHONE's two pixels from
                                               * FILTER's and from the speaker) */
-        const char *md = lofi_name(0) + 5;
-        rt_block(tpre ? (xs + xm) / 2 : 169 + (text_tw(&FONT_XS, md, 1) + 10) / 2, yt, md, C_LAMP, ton);
+        const char *mdn = lofi_name(0) + 5;
+        rt_block(tpre ? (xs + xm) / 2 : 169 + (text_tw(&FONT_XS, mdn, 1) + 10) / 2, yt, mdn, C_LAMP, ton);
     }
     {                                        /* the speaker: a box and its cone; crossed out while quiet */
         int32_t sx = MR - 8, on = st.v[P_SPEAKER] != 0;
@@ -3464,6 +3698,13 @@ static void mixer_footer(void)
         hot = touched_now() && fm.touched == p;
         w = 15 + text_tw(&FONT_XS, PD[q].name, 0);
         x0 = x - w / 2;
+        if (look.style == 1u) {          /* noctis-bt NIGHT: il nome più grande e chiaro, il numero sopra */
+            char nb[2] = {(char)('1' + i), 0};
+            text_c(x, 172, &FONT_S, nb, NIGHT_K[i & 3u], 0);
+            text_c(x, 184, text_w(&FONT_S, PD[q].name) <= 54 ? &FONT_S : &FONT_XS, PD[q].name, hot ? C_LAMP : ST_TXT, 0);
+            value_big(x, 198, p, n > 4u ? 42 : 52, &FONT_M, hot ? C_LAMP : ST_BONE, 1);
+            continue;
+        }
         if (n > 4u) {                    /* (five: the name alone, its badge at the fader's foot: mixer) */
             text_c(x, 177, &FONT_XS, PD[q].name, hot ? C_LAMP : C_MIST, 0);
         } else {
@@ -3473,7 +3714,7 @@ static void mixer_footer(void)
         }
         value_big(x, 192, p, n > 4u ? 42 : 50, &FONT_M, hot ? C_LAMP : mix_col(i), 1);
     }
-    {                                        /* (the pans' gesture, hidden: told at the bottom, OCT- as a key) */
+    if (look.style != 1u) {                  /* (the pans' gesture, hidden: told at the bottom, OCT- as a key) */
         static const char *const H0 = "PAN: HOLD", *const H1 = "AND K";
         int32_t wk = text_tw(&FONT_XS, CN_OCTDN, 1) + 10, w = text_tw(&FONT_XS, H0, 1) + 5 + wk + 5 + text_tw(&FONT_XS, H1, 1);
         int32_t x = (ML + MR) / 2 - w / 2, y = 215;   /* (above ANCHOR's frame, four rows clear of the values and of the
@@ -3888,7 +4129,7 @@ static void mout_hands(void)
  * empty outlines */
 static void arp_scope(int bs)            /* (bs: 0 GLINT's, 1 the bass's, 2 MIDI's) */
 {
-    const arp_t *a = bs ? &barp : &arp;
+    const arp_t *a = bs ? &barp : sq_arps() ? &sarp : &arp;   /* (noctis-bt 3.9: SEQ through ARP, its arpeggio) */
     uint16_t c = bs ? C_LAMP : C_ICE;
     int on = ways_on(bs ? 2u : 1u, SQT_ARP), sounding = a->sounding >= 0;
 #if FRS_MIDI_OUT
@@ -4132,6 +4373,1172 @@ static void save_what(void)
 }
 
 
+/* NOCTIS: Sleek live audio-reactive datamatics strip (replaces FRASIL's river on edit pages) */
+static void noctis_strip(float t)
+{
+    int32_t i, n = 28, bw = 5, gap = 2, x0 = ML + 4;
+    float out = br_clamp01(frasil_out_level() * 1.8f);
+    ikeda_engine_t *ik = noctis_ikeda();
+    cv_rect(ML, 36 - oy, MR - ML + 1, 50, RGB(10, 12, 16));
+    hline(ML, MR, 36, C_STEEL);
+    hline(ML, MR, 85, C_STEEL);
+    for (i = 0; i < n; i++) {
+        float w = 0.5f + 0.5f * sn(t * 0.45f + (float)i * 0.09f);
+        float h = (0.14f + 0.86f * out * (0.35f + 0.65f * w)) * 38.0f;
+        int32_t ih = clamp((int32_t)h, 3, 38);
+        int32_t bx = x0 + i * (bw + gap);
+        uint16_t c = (ik->on && (i & 3) == (int32_t)(ik->step & 3u)) ? C_LAMP : (i & 1) ? C_ICE : C_MIST;
+        cv_rect(bx, 82 - ih - oy, bw, ih, c);
+    }
+}
+
+/* NOCTIS: Live 8x32 Ryoji Ikeda Glitch Matrix visualizer (for IKEDA DRUMS & IKEDA EVOLVE) */
+static void ikeda_scope(void)
+{
+    ikeda_engine_t *ik = noctis_ikeda();
+    int32_t v, s;
+    const char *pname = IKEDA_PATS[ik->pat_idx % IKEDA_NPATS].name;
+    /* Top status row: REC / ON / OFF badge + Bold Pattern Name + Step counter */
+    if (ik_ui.rec) {
+        cv_rect(ML, 35 - oy, 38, 14, C_RED);
+        text_c(ML + 19, 36, &FONT_XS, ik_ui.rec == 1u ? "LIVE" : "STEP", C_WHITE, 0);
+        text_t(ML + 44, 35, &FONT_B, pname, C_WHITE, 0);
+    } else {
+        cv_rect(ML, 35 - oy, 30, 14, ik->on ? C_ICE : C_STEEL);
+        text_c(ML + 15, 36, &FONT_XS, ik->on ? "ON" : "OFF", ik->on ? C_BG : C_MIST, 0);
+        text_t(ML + 36, 35, &FONT_B, pname, ik->on ? C_WHITE : C_SLATE, 0);
+    }
+    {
+        char stp[8];
+        stp[0] = (char)('0' + ((ik->step + 1u) / 10u));
+        stp[1] = (char)('0' + ((ik->step + 1u) % 10u));
+        stp[2] = '/';
+        stp[3] = '3';
+        stp[4] = '2';
+        stp[5] = 0;
+        text_r(MR, 36, &FONT_XS, stp, C_LAMP, 0);
+    }
+    /* 8 voices x 32 steps dot matrix (y = 52 .. 89, x = ML .. MR) */
+    cv_rect(ML, 52 - oy, 212, 38, RGB(8, 10, 14));
+    hline(ML, ML + 211, 52, C_STEEL);
+    hline(ML, ML + 211, 89, C_STEEL);
+    for (s = 0; s < 32; s++) {
+        int32_t sx = ML + 4 + s * 6 + (s / 8) * 3;
+        int is_cur = ik->on && (s == (int32_t)ik->step);
+        int32_t v0 = (fm.page == PG_IKEDA_EDIT && ik_ui.voice >= 8u) ? 8 : 0;
+        int32_t vn = (v0 == 8) ? 4 : 8;
+        if (is_cur)
+            cv_rect(sx - 1, 53 - oy, 5, 36, RGB(44, 24, 12));
+        for (v = 0; v < vn; v++) {
+            int32_t rv = v0 + v;
+            uint32_t cell_v = (uint32_t)((ik->rows[rv] >> (uint32_t)(s * 2)) & 3u);
+            int32_t sy = 55 + v * (v0 == 8 ? 8 : 4);
+            int is_edit = (fm.page == PG_IKEDA_EDIT && rv == (int32_t)ik_ui.voice && s == (int32_t)ik_ui.step);
+            if (is_edit)
+                cv_rect(sx - 1, sy - 1 - oy, 6, 5, C_WHITE);
+            if (cell_v) {
+                uint16_t c = is_cur ? C_RED : (cell_v >= 2u ? C_LAMP : C_ICE);
+                cv_rect(sx, sy - oy, 4, 3, c);
+            } else if (is_edit) {
+                cv_rect(sx, sy - oy, 4, 3, C_BG);
+            } else if ((s & 3) == 0) {
+                cv_rect(sx + 1, sy + 1 - oy, 1, 1, C_STEEL);
+            }
+        }
+    }
+}
+
+/* NOCTIS: Full 4x3 Live Drum Mute Pad Matrix (Keys 1-12 toggle ON/MUTE immediately!) */
+static void bt_page(void)                /* noctis-bt: GLO > BLUETOOTH, i dispositivi MIDI intorno */
+{
+    char t[32], name[21];
+    int i, n = btdev_count(), pick = btdev_pick(), rssi = 0;
+    btdev_title(t);
+    text_c(120, 34, &FONT_XS, "K1 SCEGLI   SAVE COLLEGA / LASCIA", C_MIST, 0);
+    text_c(120, 50, &FONT_S, t, btdev_ready() ? C_ICE : C_LAMP, 0);
+    if (!n)
+        text_c(120, 96, &FONT_S, btdev_busy() ? "" : "CERCO...", C_SLATE, 0);
+    for (i = 0; i < n && i < 7; i++) {
+        int32_t y = 72 + i * 19;
+        if (!btdev_found(i, name, &rssi))
+            continue;
+        if (i == pick)
+            cv_rect(ML - 2, y - 2 - oy, 236 - 2 * ML, 18, RGB(18, 36, 20));
+        text_t(ML + 4, y, &FONT_S, name[0] ? name : "(senza nome)", i == pick ? C_WHITE : C_MIST, 0);
+    }
+}
+
+static void drum_mute_grid(void)
+{
+    static const char *const VNAME[12] = {"KICK", "SNARE", "L.TOM", "CLAP", "PERC1", "C.HAT", "O.HAT", "RIDE", "M.TOM", "H.TOM", "CRASH", "PERC2"};
+    static const char *const PNAME[12] = {"SUB L", "SUB S", "CLICK", "CUT4K", "SIN1K", "SIN10", "TICK", "PING", "SUB 2", "SUB 3", "CUT14", "PULSE"};
+    ikeda_engine_t *ik = noctis_ikeda();
+    int is_pulse = ((ik->kit % 10u) == 4u);
+    uint32_t i;
+    text_c(120, 34, &FONT_XS, "WHT:MUTE  BLK:GRP1-8  REC+BLK:SAVE", C_MIST, 0);
+    for (i = 0; i < 12u; i++) {
+        int32_t col = (int32_t)(i & 3u), row = (int32_t)(i >> 2);
+        int32_t bx = ML + col * 54, by = 50 + row * 40;
+        int muted = (ik->mute_mask >> i) & 1u;
+        int hit = !muted && ik->v[i].active;
+        uint16_t bg = hit ? C_LAMP : muted ? RGB(14, 16, 20) : RGB(18, 36, 20);
+        uint16_t bd = (i == ik_ui.voice) ? C_WHITE : muted ? C_STEEL : C_ICE;
+        cv_rect(bx, by - oy, 50, 36, bg);
+        hline(bx, bx + 49, by, bd);
+        hline(bx, bx + 49, by + 35, bd);
+        text_c(bx + 25, by + 6, &FONT_XS, is_pulse ? PNAME[i] : VNAME[i], hit ? C_BG : muted ? C_SLATE : C_WHITE, 0);
+        text_c(bx + 25, by + 20, &FONT_T, muted ? "MUTE" : "ON", hit ? C_BG : muted ? C_RED : C_ICE, 0);
+    }
+}
+
+/* NOCTIS: Large, crystal-clear info banner for utility, harmony, FX & setup pages */
+static void noctis_info_banner(const char *h1, const char *h2, uint16_t acc)
+{
+    cv_rect(ML, 35 - oy, MR - ML + 1, 54, RGB(12, 16, 20));
+    hline(ML, MR, 35, acc);
+    hline(ML, MR, 88, C_STEEL);
+    text_c(120, 42, &FONT_B, h1, acc, 0);
+    text_c(120, 64, &FONT_S, h2, C_WHITE, 0);
+}
+
+static void keylights_scope(void)
+{
+    static const char *const H1[3] = {"ACTIVE TRACK", "GLOBAL HARMONY", "ROOT GUIDE"};
+    static const char *const H2[3] = {"SCALE + TRACK NOTE", "DRONE + BASS + AURA", "DRONE + BASS ROOTS"};
+    uint32_t m = ik_ui.leds_mode % 3u;
+    noctis_info_banner(H1[m], H2[m], m == 1u ? C_LAMP : C_ICE);
+}
+
+static int noctis_page_info(void)
+{
+    char sub[28];
+    sub[0] = 0;
+    if (fm.page == PG_IKEDA_TUNE) {
+        noctis_info_banner("DRUM TUNE & DECAY", "KEYS 1-12 PICK VOICE", C_RED);
+        return 1;
+    }
+    if (fm.page == PG_HARMONY) {
+        text_cat(sub, NOTE_NAME[st.v[P_ROOT] % 12u]);
+        text_cat(sub, " ");
+        text_cat(sub, SCALE_NAME[st.v[P_SCALE] % NSCALES]);
+        noctis_info_banner(sub, "ROOT / SCALE / CHORD", C_ICE);
+        return 1;
+    }
+    if (fm.page == PG_NOCTIS_SET) {
+        static const char *const MN[3] = {"METRO: OFF", "METRO: REC ONLY", "METRO: ALWAYS"};
+        int_text((int32_t)(st.v[P_TEMPO] + 30u), sub);
+        text_cat(sub, " BPM");
+        noctis_info_banner(MN[st.v[P_METRO] % 3u], sub, C_LAMP);
+        return 1;
+    }
+    if (fm.page == PG_GENFX) {
+        noctis_info_banner("LIVE FX MACROS", "SWELL / SPARK / BLUR", C_ICE);
+        return 1;
+    }
+    if (fm.page == PG_NUAGE || fm.page == PG_NUAGE2 || fm.page == PG_NUAGE3) {
+        noctis_info_banner(st.v[P_FREEZE] ? "CLOUD: FROZEN" : "SHIMMER CLOUD",
+                           fm.page == PG_NUAGE3 ? "OCTAVE SHIMMER TAIL" : "SIZE / DECAY / FREEZE",
+                           st.v[P_FREEZE] ? C_LAMP : C_ICE);
+        return 1;
+    }
+    if (fm.page == PG_PUMP || fm.page == PG_PUMP2) {
+        noctis_info_banner(st.v[P_PUMP_RATE] ? "SIDECHAIN: ON" : "SIDECHAIN: OFF",
+                           "BPM SYNCED DUCKING", st.v[P_PUMP_RATE] ? C_LAMP : C_MIST);
+        return 1;
+    }
+    if (fm.page == PG_GLOBAL) {
+        int_text((int32_t)(st.v[P_TEMPO] + 30u), sub);
+        text_cat(sub, " BPM  CPU ");
+        int_text((int32_t)cpu_load(), sub + strlen_(sub));
+        text_cat(sub, "%");
+        noctis_info_banner("GLOBAL SYSTEM", sub, C_ICE);
+        return 1;
+    }
+    if (fm.page == PG_GLOBAL2 || fm.page == PG_MIDI2) {
+        noctis_info_banner(fm.page == PG_GLOBAL2 ? "MIDI CHANNELS" : "USB + TRS CLOCK",
+                           fm.page == PG_GLOBAL2 ? "PER-TRACK MIDI IN" : "SYNC & NOTES OUT", C_LAMP);
+        return 1;
+    }
+    if (fm.page == PG_RECORD) {
+        text_cat(sub, "SYNTH TUNE: ");
+        int_text((int32_t)a4.hz, sub + strlen_(sub));
+        text_cat(sub, " HZ");
+        noctis_info_banner("MASTER TUNING", sub, C_RED);
+        return 1;
+    }
+    if (fm.page == PG_SCREEN) {
+        noctis_info_banner("DISPLAY & SAVER", "ANIMATIONS / HEADER", C_MIST);
+        return 1;
+    }
+    return 0;
+}
+
+/* NOCTIS: 16-Slot Scene Chain Song Mode tracker (for SCENE CHAIN page) */
+static void chain_scope(void)
+{
+    uint32_t i;
+    int on = st.v[P_SC_CHAIN] > 0u;
+    cv_rect(ML, 35 - oy, 44, 14, on ? C_LAMP : C_STEEL);
+    text_c(ML + 22, 36, &FONT_XS, on ? "CHAIN" : "STOP", on ? C_BG : C_MIST, 0);
+    text_t(ML + 50, 35, &FONT_B, on ? "SONG MODE" : "MANUAL SCENE", on ? C_WHITE : C_SLATE, 0);
+    for (i = 0; i < 16u; i++) {
+        int32_t col = (int32_t)(i & 7u), row = (int32_t)(i >> 3);
+        int32_t bx = ML + col * 27, by = 54 + row * 19;
+        int used = (scn.used >> i & 1u) != 0u;
+        int cur = (fm.scene == i);
+        char num[3];
+        num[0] = (char)('0' + (i + 1u) / 10u);
+        num[1] = (char)('0' + (i + 1u) % 10u);
+        num[2] = 0;
+        cv_rect(bx, by - oy, 24, 16, cur ? C_LAMP : used ? RGB(20, 36, 44) : RGB(12, 14, 18));
+        if (!cur)
+            hline(bx, bx + 23, by, used ? C_ICE : C_STEEL);
+        text_c(bx + 12, by + 2, &FONT_XS, num, cur ? C_BG : used ? C_WHITE : C_SLATE, 0);
+    }
+}
+
+/* NOCTIS: Main HOME Instrument Matrix — ALL 5 instruments (DRONE, GLINT, BASS, LEAD, IKEDA) visible together! */
+static void label_s(int32_t x, int32_t y, int32_t maxw, const char *s, uint16_t c);
+static void noctis_home(float t)
+{
+    float m[5];
+    ikeda_engine_t *ik = noctis_ikeda();
+    char hdr_l[24], hdr_r[24];
+    int32_t i;
+    (void)t;
+    frasil_meters(m);
+#if FRS_LEAD
+    m[3] = frasil_lead_meter();
+#else
+    m[3] = 0.0f;
+#endif
+    /* Top info bar: Scale on left, BPM + Scene + Chain on right */
+    hdr_l[0] = 0;
+    text_cat(hdr_l, NOTE_NAME[st.v[P_ROOT] % 12u]);
+    text_cat(hdr_l, " ");
+    text_cat(hdr_l, SCALE_NAME[st.v[P_SCALE] % NSCALES]);
+    hdr_r[0] = 0;
+    int_text((int32_t)(st.v[P_TEMPO] + 30u), hdr_r);
+    text_cat(hdr_r, " BPM  S");
+    hdr_r[strlen_(hdr_r) + 2u] = 0;
+    {
+        uint32_t l = strlen_(hdr_r);
+        hdr_r[l] = (char)('0' + (fm.scene + 1u) / 10u);
+        hdr_r[l + 1u] = (char)('0' + (fm.scene + 1u) % 10u);
+    }
+    if (st.v[P_SC_CHAIN])
+        text_cat(hdr_r, " CHN");
+    text_r(MR, 31, &FONT_B, hdr_r, st.v[P_SC_CHAIN] ? C_LAMP : C_MIST, 0);
+    label_s(ML, 31, MR - ML - text_w(&FONT_B, hdr_r) - 8, hdr_l, C_ICE);   /* noctis-bt: la scala a 16 px, accorciata se serve */
+    hline(ML, MR, 50, C_STEEL);
+
+    /* 5 Bold Instrument Rows: DRUM (first!), DRONE, SHARD, BASS, LEAD (25px pitch, 23px height -> y = 48..171) */
+    for (i = 0; i < 5; i++) {
+        int32_t y = 53 + i * 24;
+        int sel = (i == 0 && (ik_ui.sel || ik->on)) ||
+                  (i == 1 && !ik_ui.sel && !st.glint && !st.bass && !st.lead) ||
+                  (i == 2 && !ik_ui.sel && st.glint) ||
+                  (i == 3 && !ik_ui.sel && st.bass) ||
+                  (i == 4 && !ik_ui.sel && st.lead);
+        uint16_t acc = i == 0 ? C_RED : i == 1 ? C_WHITE : i == 2 ? C_ICE : i == 3 ? C_LAMP : C_LEAD_TRACK;
+        static const char *const INAME[5] = {"DRUM", "DRONE", "AURA", "BASS", "LEAD"};
+        static const char *const KTAG[10] = {"GLT", "808", "909", "IND", "PLS", "C78", "DUB", "8BT", "MUT", "FLR"};
+        int p_lvl = i == 0 ? P_IK_LVL : i == 1 ? P_MX_DRONE : i == 2 ? P_MX_GLINT : i == 3 ? P_MX_BASS
+#if FRS_LEAD
+                  : P_MX_LEAD;
+#else
+                  : P_MX_CLOUD;
+#endif
+        uint32_t lv = st.v[p_lvl];
+        int32_t bar_x = ML + 66, bar_w = 112;
+        int32_t fill_w = (int32_t)((lv * (uint32_t)bar_w) / (uint32_t)PD[p_lvl].max);
+        char pct[8];
+        /* Row background + crisp left accent bar */
+        cv_rect(ML, y - oy, MR - ML + 1, 23, sel ? RGB(20, 24, 32) : RGB(10, 12, 16));
+        cv_rect(ML, y - oy, 4, 23, sel ? acc : C_STEEL);
+        /* Bold Instrument Name */
+        text_t(ML + 9, y + 4, &FONT_B, INAME[i], sel ? acc : C_MIST, 0);
+        if (i == 0) {
+            /* DRUM (first!): Kit tag + Pattern Name + Live 32-step running playhead right on HOME! */
+            char dinfo[24];
+            int32_t s;
+            dinfo[0] = 0;
+            text_cat(dinfo, KTAG[ik->kit % 10u]);
+            text_cat(dinfo, " ");
+            text_cat(dinfo, ik->on ? IKEDA_PATS[ik->pat_idx % IKEDA_NPATS].name : "OFF");
+            label_s(bar_x, y, MR - 30 - bar_x, dinfo, ik->on ? C_WHITE : C_SLATE);   /* noctis-bt: kit e pattern a 16 px */
+            for (s = 0; s < 32; s++) {
+                int32_t sx = bar_x + s * 3 + (s / 8) * 3;
+                int hit = 0, v;
+                for (v = 0; v < IKEDA_NVOICES; v++)
+                    if ((ik->rows[v] >> (uint32_t)(s * 2)) & 3u)
+                        hit = 1;
+                if (ik->on && s == (int32_t)ik->step)
+                    cv_rect(sx, y + 18 - oy, 2, 5, C_LAMP);
+                else
+                    cv_rect(sx, y + 19 - oy, 2, hit ? 4 : 1, hit ? (ik->on ? C_ICE : C_SLATE) : C_STEEL);
+            }
+        } else {
+            /* Volume bar + live audio meter for DRONE, SHARD, BASS, LEAD */
+            float mv = m[i == 1 ? 0 : i == 2 ? 2 : i == 3 ? 1 : 3];
+            float db = 6.0206f * fm_log2f(mv + 1e-6f);
+            float mf = br_clamp01((db + 48.0f) * (1.0f / 48.0f));
+            int32_t mw = (int32_t)(mf * (float)bar_w);
+            cv_rect(bar_x, y + 5 - oy, bar_w, 6, C_STEEL);
+            if (fill_w > 0)
+                cv_rect(bar_x, y + 5 - oy, fill_w, 6, acc);
+            cv_rect(bar_x, y + 14 - oy, bar_w, 4, RGB(20, 24, 30));
+            if (mw > 0)
+                cv_rect(bar_x, y + 14 - oy, mw, 4, mix565(acc, C_WHITE, 14));
+        }
+        /* Level numeric readout on right */
+        pct[0] = 0;
+        int_text((int32_t)(lv * 100u / PD[p_lvl].max), pct);
+        text_r(MR - 3, y + 5, &FONT_S, pct, sel ? C_WHITE : C_SLATE, 0);
+    }
+}
+
+/* NOCTIS: Giant, ultra-readable parameter readout in the top strip (y=33..97) whenever ANY knob is turned */
+static int noctis_knob_banner(void)
+{
+    uint32_t now = plat_ms();
+    int ik_hot = ik_ui.at && (now - ik_ui.at < TOUCH_MS);
+    int pd_hot = touched_now();
+    int sh_hot = shape_hot();
+    int a4_hot = a4.at && (now - a4.at < TOUCH_MS);
+    int sv_hot = saver.min_at && (now - saver.min_at < TOUCH_MS);
+    int hd_hot = hdr.at && (now - hdr.at < TOUCH_MS);
+
+    if (!ik_hot && !pd_hot && !sh_hot && !a4_hot && !sv_hot && !hd_hot)
+        return 0;
+    if (look.zoom_off && !ik_hot)        /* noctis-bt: DISPLAY > ZOOM NO (le manopole virtuali della batteria restano) */
+        return 0;
+
+    /* Clean obsidian card with bright orange accent bar */
+    cv_rect(ML, 33 - oy, MR - ML + 1, 64, RGB(10, 12, 16));
+    hline(ML, MR, 33, C_LAMP);
+    hline(ML, MR, 34, C_LAMP);
+    hline(ML, MR, 96, C_STEEL);
+
+    /* Virtual NOCTIS knobs (DRUM WRITE / TUNE / MUTE / KEY LIGHTS) */
+    if (ik_hot && (!pd_hot || ik_ui.at >= fm.touched_at)) {
+        static const char *const LMODE[3] = {"TRACK", "HARMONY", "DRN+BS"};
+        static const char *const LLVL[4] = {"OFF", "LOW", "MID", "MAX"};
+        static const char *const LNM[4] = {"LED MODE", "SCALE LEDS", "NOTE LEDS", "DRUM LEDS"};
+        static const char *const VNAME[12] = {"KICK", "SNARE", "L.TOM", "CLAP", "PERC1", "C.HAT", "O.HAT", "RIDE", "M.TOM", "H.TOM", "CRASH", "PERC2"};
+        static const char *const PNAME[12] = {"SUB L", "SUB S", "CLICK", "CUT4K", "SIN1K", "SIN10", "TICK", "PING", "SUB 2", "SUB 3", "CUT14", "PULSE"};
+        static const char *const HNAME[3] = {"OFF", "HIT", "ACC"};
+        static const char *const ANAME[4] = {"TURN", "CLR ROW", "CLR ALL", "RANDOM"};
+        int p = (int)ik_ui.at_p;
+        ikeda_engine_t *ik = noctis_ikeda();
+        char val[16];
+        const char *nm = "PARAM";
+        float frac = -1.0f;
+        uint16_t vc = C_WHITE;
+        val[0] = 0;
+
+        if (p >= (int)K_KEYLEDS && p <= (int)K_LED_DRUM) {
+            uint32_t idx = (uint32_t)(p - (int)K_KEYLEDS);
+            uint32_t v = idx == 0u ? ik_ui.leds_mode : idx == 1u ? ik_ui.scale_lvl : idx == 2u ? ik_ui.note_lvl : ik_ui.drum_lvl;
+            nm = LNM[idx];
+            text_cat(val, idx == 0u ? LMODE[v % 3u] : LLVL[v & 3u]);
+            frac = idx == 0u ? (float)(v % 3u) / 2.0f : (float)(v & 3u) / 3.0f;
+            vc = v ? C_ICE : C_SLATE;
+        } else if (p == (int)K_IK_MALL) {
+            uint32_t active = 0u, vi;
+            for (vi = 0; vi < IKEDA_NVOICES; vi++)
+                if (!(ik->mute_mask & (1u << vi)))
+                    active++;
+            nm = "ACTIVE VOICES";
+            int_text((int32_t)active, val);
+            text_cat(val, " / 12");
+            frac = (float)(active ? active - 1u : 0u) / 11.0f;
+            vc = active == 1u ? C_LAMP : C_ICE;
+        } else if (p == (int)K_IK_MTOG) {
+            int muted = (ik->mute_mask >> (ik_ui.voice % IKEDA_NVOICES)) & 1u;
+            nm = "VOICE STATE";
+            text_cat(val, muted ? "MUTED" : "ACTIVE");
+            frac = muted ? 0.0f : 1.0f;
+            vc = muted ? C_RED : C_ICE;
+        } else if (p == (int)K_IK_TUNE) {
+            int32_t tv = ik->v_tune[ik_ui.voice];
+            nm = "VOICE TUNE";
+            if (tv > 0) text_cat(val, "+");
+            int_text(tv, val + strlen_(val));
+            text_cat(val, " ST");
+            frac = (float)(tv + 12) / 24.0f;
+            vc = tv ? C_ICE : C_WHITE;
+        } else if (p == (int)K_IK_DECAY) {
+            uint32_t dv = ik->v_decay[ik_ui.voice];
+            nm = "VOICE DECAY";
+            int_text((int32_t)dv, val);
+            text_cat(val, "%");
+            frac = (float)(dv - 25u) / 175.0f;
+            vc = dv != 100u ? C_LAMP : C_WHITE;
+        } else if (p == (int)K_IK_TRST) {
+            nm = "TUNE RESET";
+            text_cat(val, "L:1  R:ALL");
+        } else if (p == (int)K_IK_VOICE) {
+            uint32_t vi = ik_ui.voice % IKEDA_NVOICES;
+            nm = "DRUM VOICE";
+            text_cat(val, (ik->kit % 10u) == 4u ? PNAME[vi] : VNAME[vi]);
+            frac = (float)vi / 11.0f;
+        } else if (p == (int)K_IK_STEP) {
+            nm = "EDIT STEP";
+            int_text((int32_t)(ik_ui.step + 1u), val);
+            text_cat(val, " / 32");
+            frac = (float)ik_ui.step / 31.0f;
+            vc = C_LAMP;
+        } else if (p == (int)K_IK_HIT) {
+            uint32_t hv = (uint32_t)((ik->rows[ik_ui.voice] >> (uint32_t)(ik_ui.step * 2u)) & 3u);
+            if (hv > 2u) hv = 2u;
+            nm = "STEP HIT";
+            text_cat(val, HNAME[hv]);
+            frac = (float)hv / 2.0f;
+            vc = hv == 2u ? C_RED : hv == 1u ? C_ICE : C_SLATE;
+        } else if (p == (int)K_IK_ACT) {
+            nm = "PATTERN ACTION";
+            text_cat(val, ANAME[ik_ui.act & 3u]);
+            vc = C_LAMP;
+        }
+
+        text_c(120, 37, &FONT_B, nm, C_LAMP, 0);
+        text_c(120, 55, text_w(&FONT_L, val) <= 212 ? &FONT_L : &FONT_M, val, vc, 0);
+        if (frac >= 0.0f)
+            gauge(ML + 8, 89, MR - ML - 16, frac, C_LAMP);
+        return 1;
+    }
+
+    /* Standard engine parameters PD[p] */
+    if (pd_hot) {
+        int p = fm.touched;
+        if (p == P_KB) {
+            uint32_t n = PD[P_KB].max + 2u + FRS_MIDI_OUT;
+            uint32_t at = ik_ui.sel ? 0u : MOUT_SEL() ? n - 1u : st.v[P_KB] + 1u;
+            text_c(120, 37, &FONT_B, "TRACK", C_LAMP, 0);
+            if (ik_ui.sel)
+                text_c(120, 54, &FONT_L, "DRUM", C_RED, 0);
+#if FRS_MIDI_OUT
+            else if (mout.sel)
+                text_c(120, 54, &FONT_L, "MIDI", C_WHITE, 0);
+#endif
+            else
+                value_big(120, 54, p, 212, &FONT_L, C_WHITE, 1);
+            steps(120 - (int32_t)(n - 1u) * 5, 90, 120, n, at);
+            return 1;
+        }
+        const char *nm = pd_name((uint32_t)p);
+        text_c(120, 37, &FONT_B, nm, C_LAMP, 0);
+        value_big(120, 54, p, 212, &FONT_L, C_WHITE, 1);
+        if (times_p(p))
+            gauge_times(ML + 8, 89, MR - ML - 16, p, C_LAMP);
+        else
+            gauge(ML + 8, 89, MR - ML - 16, (float)pv_shown(p) / (float)PD[p].max, C_LAMP);
+        return 1;
+    }
+
+    if (sh_hot) {
+        int line = shape_line();
+        text_c(120, 37, &FONT_B, "ATTACK SHAPE", C_LAMP, 0);
+        text_c(120, 55, &FONT_L, line ? "LINE" : "CURVE", C_WHITE, 0);
+        steps(70, 89, 100, 2u, (uint32_t)line);
+        return 1;
+    }
+    if (a4_hot) {
+        char b[12];
+        b[0] = 0;
+        int_text((int32_t)a4.hz, b);
+        text_cat(b, " HZ");
+        text_c(120, 37, &FONT_B, "TUNING A4", C_RED, 0);
+        text_c(120, 55, &FONT_L, b, C_WHITE, 0);
+        return 1;
+    }
+    if (sv_hot) {
+        char b[12];
+        b[0] = 0;
+        if (!saver.min) text_cat(b, "OFF");
+        else { int_text((int32_t)saver.min, b); text_cat(b, " MIN"); }
+        text_c(120, 37, &FONT_B, "SCREENSAVER", C_LAMP, 0);
+        text_c(120, 55, &FONT_L, b, C_WHITE, 0);
+        return 1;
+    }
+    if (hd_hot) {
+        text_c(120, 37, &FONT_B, "HEADER", C_LAMP, 0);
+        text_c(120, 55, &FONT_L, hdr.dark ? "DARK" : "INVERT", C_WHITE, 0);
+        return 1;
+    }
+    return 0;
+}
+
+/* ---------------------------------------------------------------- noctis-bt: STYLE NIGHT / CARBON --- */
+/* Solo le pagine «normali» (quattro parametri del motore o vuote): HOME, MIXER, SCENES, SAVE, BLUETOOTH, le pagine
+ * della batteria e quelle con manopole speciali restano nello stile classico. */
+/* noctis-bt: un comando «speciale» (K_*) letto come un parametro qualunque: nome, valore in parole, dove sta (0..1),
+ * quante scelte ha (0: continuo) e quale, se è appena stato girato. 0 se non lo conosce. */
+typedef struct { const char *name; char val[24]; float frac; uint32_t n, at; int hot; } kinfo_t;
+static void kv_int(char *b, int32_t v, const char *unit)
+{
+    b[0] = 0;
+    if (unit && unit[0] == '+' && v > 0) text_cat(b, "+");
+    int_text(v, b + strlen_(b));
+    if (unit && unit[0] && unit[0] != '+') { text_cat(b, " "); text_cat(b, unit); }
+    else if (unit && unit[0] == '+' && unit[1]) { text_cat(b, " "); text_cat(b, unit + 1); }
+}
+static void kv_set(kinfo_t *K, const char *s) { K->val[0] = 0; text_cat(K->val, s); }
+static int kinfo(uint32_t p, kinfo_t *K)
+{
+    K->frac = 0.0f; K->n = 0; K->at = 0; K->hot = 0; K->val[0] = 0; K->name = "";
+#if FRS_LSEQ
+    if (p >= K_LS0 && p < K_LSN) {       /* noctis-bt 3.7: the LEAD's SEQ, as MIDI's */
+        mdin_t *was = mdi;
+        int r;
+        mdi = MD_LEADI;
+        r = kinfo(p - K_LS0 + K_MD0, K);
+        mdi = was;
+        return r;
+    }
+#endif
+    if (p == K_SQARPX) {                 /* noctis-bt 3.9 */
+        K->name = "PER STEP"; kv_int(K->val, (int32_t)sq_arpx, sq_arpx > 1u ? "NOTES" : "NOTE"); K->n = 4; K->at = sq_arpx - 1u;
+        K->hot = look.at && look.at_p == p && plat_ms() - look.at < TOUCH_MS;
+        return 1;
+    }
+    if (p == K_RECMODE) {
+        K->name = "REC MODE"; kv_set(K, recmode ? "FROM ZERO" : "OVERDUB"); K->n = 2; K->at = recmode;
+        K->hot = look.at && look.at_p == p && plat_ms() - look.at < TOUCH_MS;
+        return 1;
+    }
+    if (p == K_ARP || p == K_SEQ) {
+        int on = ways_on(PAGES[fm.page].track, p == K_ARP ? SQT_ARP : SQT_SEQ);
+        K->name = p == K_ARP ? "ARP" : "SEQUENCE"; kv_set(K, on ? "ON" : "OFF"); K->n = 2; K->at = (uint32_t)on;
+        return 1;
+    }
+    if (p == K_IDLE) {
+        K->name = "IDLE TIME"; kv_int(K->val, (int32_t)saver.min, "MIN");
+        K->frac = (float)(saver.min - 1u) / 59.0f; K->hot = saver.min_at && plat_ms() - saver.min_at < TOUCH_MS;
+        return 1;
+    }
+    if (p == K_SHAPE) {
+        K->name = page_shape(fm.page) == 4 ? "F.SHAPE" : "SHAPE"; kv_set(K, shape_line() ? "LINE" : "CURVE");
+        K->n = 2; K->at = (uint32_t)shape_line(); K->hot = shape_hot();
+        return 1;
+    }
+    if (p >= K_KEYLEDS && p <= K_LED_DRUM) {
+        static const char *const LMODE[3] = {"TRACK", "HARMONY", "DRN+BS"};
+        static const char *const LLVL[4] = {"OFF", "LOW", "MID", "MAX"};
+        static const char *const LNM[4] = {"MODE", "SCALE LVL", "NOTE LVL", "DRUM LVL"};
+        uint32_t idx = p - K_KEYLEDS;
+        uint32_t v = idx == 0u ? ik_ui.leds_mode : idx == 1u ? ik_ui.scale_lvl : idx == 2u ? ik_ui.note_lvl : ik_ui.drum_lvl;
+        K->name = LNM[idx]; kv_set(K, idx == 0u ? LMODE[v % 3u] : LLVL[v & 3u]);
+        K->n = idx == 0u ? 3u : 4u; K->at = idx == 0u ? v % 3u : v & 3u;
+        K->hot = ik_ui.at && ik_ui.at_p == (prm_t)p && plat_ms() - ik_ui.at < TOUCH_MS;
+        return 1;
+    }
+    if ((p >= K_IK_VOICE && p <= K_IK_ACT) || (p >= K_IK_TUNE && p <= K_IK_MTOG)) {
+        static const char *const VNAME[12] = {"KICK", "SNARE", "L.TOM", "CLAP", "PERC1", "C.HAT", "O.HAT", "RIDE", "M.TOM", "H.TOM", "CRASH", "PERC2"};
+        static const char *const PNAME[12] = {"SUB L", "SUB S", "CLICK", "CUT4K", "SIN1K", "SIN10", "TICK", "PING", "SUB 2", "SUB 3", "CUT14", "PULSE"};
+        static const char *const HNAME[3] = {"OFF", "HIT", "ACCENT"};
+        static const char *const ANAME[4] = {"TURN", "CLR ROW", "CLR ALL", "RANDOM"};
+        ikeda_engine_t *ik = noctis_ikeda();
+        uint32_t vi = ik_ui.voice % IKEDA_NVOICES;
+        K->hot = ik_ui.at && ik_ui.at_p == (prm_t)p && plat_ms() - ik_ui.at < TOUCH_MS;
+        if (!ik) return 0;
+        if (p == K_IK_VOICE) { K->name = "VOICE"; kv_set(K, (ik->kit % 10u) == 4u ? PNAME[vi] : VNAME[vi]); K->n = IKEDA_NVOICES; K->at = vi; }
+        else if (p == K_IK_STEP) { K->name = "STEP"; kv_int(K->val, (int32_t)ik_ui.step + 1, 0); K->frac = (float)ik_ui.step / 31.0f; }
+        else if (p == K_IK_HIT) {
+            uint32_t hv = (uint32_t)((ik->rows[vi] >> (uint32_t)(ik_ui.step * 2u)) & 3u);
+            if (hv > 2u) hv = 2u;
+            K->name = "HIT"; kv_set(K, HNAME[hv]); K->n = 3; K->at = hv;
+        } else if (p == K_IK_ACT) { K->name = "CLEAR / RND"; kv_set(K, ANAME[ik_ui.act & 3u]); K->n = 4; K->at = ik_ui.act & 3u; }
+        else if (p == K_IK_TUNE) { int32_t tv = ik->v_tune[vi]; K->name = "TUNE"; kv_int(K->val, tv, "+ST"); K->frac = (float)(tv + 12) / 24.0f; }
+        else if (p == K_IK_DECAY) { uint32_t dv = ik->v_decay[vi]; K->name = "DECAY"; kv_int(K->val, (int32_t)dv, "%"); K->frac = (float)(dv - 25u) / 175.0f; }
+        else if (p == K_IK_TRST) { K->name = "RESET"; kv_set(K, "L:1  R:ALL"); }
+        else if (p == K_IK_MALL) {
+            uint32_t a = 0u, j;
+            for (j = 0; j < IKEDA_NVOICES; j++) a += !(ik->mute_mask & (1u << j));
+            K->name = "VOICES"; kv_int(K->val, (int32_t)a, "/ 12"); K->frac = (float)(a ? a - 1u : 0u) / 11.0f;
+        } else { int m = (ik->mute_mask >> vi) & 1u; K->name = "STATE"; kv_set(K, m ? "MUTE" : "ON"); K->n = 2; K->at = (uint32_t)!m; }
+        return 1;
+    }
+    if (p >= K_LINK && p <= K_LK0 + 3u) {
+        static const char *const LK_NAME[4] = {"DRONE", "BASS", "GLINT", "MIDI"};
+        int t = (int)p - (int)K_LK0, on = p == K_LINK ? lk.follow : (int)(lk.bits >> t & 1u);
+        K->name = p == K_LINK ? "FOLLOW" : LK_NAME[t];
+        kv_set(K, p == K_LINK ? (on ? "BASS" : "DRONE") : on ? "LINKED" : "NO LINK");
+        K->n = 2; K->at = (uint32_t)on; K->hot = link_hot(p);
+        return 1;
+    }
+    if (p == K_VIEW) {
+        K->name = "VIEW"; kv_set(K, look.page_view ? "PAGE" : "PARAM"); K->n = 2; K->at = look.page_view;
+        K->hot = look.at && look.at_p == p && plat_ms() - look.at < TOUCH_MS;
+        return 1;
+    }
+    if (p == K_STYLE || p == K_ZOOM) {
+        static const char *const SN[LOOK_NSTYLE] = {"CLASSIC", "NIGHT", "CARBON"};
+        K->name = p == K_STYLE ? "STYLE" : "ZOOM";
+        kv_set(K, p == K_STYLE ? SN[look.style % LOOK_NSTYLE] : look.zoom_off ? "OFF" : "ON");
+        K->n = p == K_STYLE ? LOOK_NSTYLE : 2u; K->at = p == K_STYLE ? look.style % LOOK_NSTYLE : (uint32_t)!look.zoom_off;
+        K->hot = look.at && look.at_p == p && plat_ms() - look.at < TOUCH_MS;
+        return 1;
+    }
+    if (p == K_HEAD) {
+        K->name = "HEADER"; kv_set(K, hdr.dark ? "DARK" : "INVERT"); K->n = 2; K->at = hdr.dark;
+        K->hot = hdr.at && plat_ms() - hdr.at < TOUCH_MS;
+        return 1;
+    }
+#if LD_CH_PAGE
+    if (p == K_LDCH) {
+        K->name = "LEAD CH"; value_text(P_CH_BASS, st.ldch, K->val);
+        K->frac = (float)st.ldch / (float)PD[P_CH_BASS].max; K->hot = ldch_at && plat_ms() - ldch_at < TOUCH_MS;
+        return 1;
+    }
+#endif
+    if (p == K_TUNE) {
+        K->name = "TUNE A4"; kv_int(K->val, (int32_t)a4.hz, "HZ");
+        K->frac = (float)(a4.hz - A4_LO) / (float)(A4_HI - A4_LO); K->hot = a4.at && plat_ms() - a4.at < TOUCH_MS;
+        return 1;
+    }
+#if FRS_MIDI_OUT
+    if ((p >= K_MO_CH && p <= K_MO_PRS) || p == K_CLKOUT || p == K_NOUT || p == K_MO_RET) {
+        char t[12];
+        mout_text(p, t); kv_set(K, t); K->name = mout_name(p);
+        if (p == K_MO_CH) K->frac = (float)mout.ch / 15.0f;
+        else if (p == K_MO_RET) K->frac = (float)mout.ret / 100.0f;
+        else { K->n = mout_steps(p); K->at = mout_at(p); }
+        K->hot = mout.at && mout.at_p == (prm_t)p && plat_ms() - mout.at < TOUCH_MS;
+        return 1;
+    }
+    if (p >= K_MD0 && p < K_MDN) {
+        char t[16];
+        uint32_t i = p - K_MD0, max = md_max(i), min = md_min(i);
+        md_text(i, t); kv_set(K, t); K->name = md_name(i);
+        if (max > 16u) K->frac = max > min ? (float)(md[i] - min) / (float)(max - min) : 0.0f;
+        else { K->n = max + 1u; K->at = md[i]; }
+        K->hot = msq.at && msq.at_i == i && plat_ms() - msq.at < TOUCH_MS;
+        return 1;
+    }
+#endif
+    return 0;
+}
+static int style_on(void)
+{
+    uint32_t k, n = 0;
+    kinfo_t K;
+    if (look.style != 1u || fm.page == PG_SON || fm.page == PG_MIXER || fm.page == PG_SCENES || fm.page == PG_SAVE ||
+        fm.page == PG_SAVEAS || fm.page == PG_BT || fm.page == PG_IKEDA_MUTE || fm.help)
+        return 0;
+    for (k = 0; k < 4u; k++) {           /* (ora anche i comandi speciali, se kinfo li sa leggere) */
+        uint32_t p = (uint32_t)page_knob(fm.page, k);
+        if (p > NPARAM && !kinfo(p, &K))
+            return 0;
+        n += p != NPARAM;
+    }
+    return n > 0;
+}
+static const uint16_t CARB_K[4] = {RGB(181, 86, 46), RGB(77, 122, 140), RGB(201, 195, 180), RGB(143, 154, 74)};
+static void st_ladder(int32_t x, int32_t y, int32_t w, int32_t h, int32_t n, float f, uint16_t c, uint16_t off)
+{
+    int32_t i, sw = w / n;
+    for (i = 0; i < n; i++)
+        cv_rect(x + i * sw, y - oy, sw - 2, h, (float)i / (float)n < f ? c : off);
+}
+static float st_frac(uint32_t p) { return PD[p].max ? (float)pv_shown((int)p) / (float)PD[p].max : 0.0f; }
+static void st_steps(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t n, uint32_t at, uint16_t c, uint16_t off)
+{
+    uint32_t i;
+    int32_t sw = w / (int32_t)n;
+    for (i = 0; i < n; i++)
+        cv_rect(x + (int32_t)i * sw, y - oy, sw - 2, h, i == at ? c : off);
+}
+static const felucca_font_t *st_fit(const char *v, int32_t w, const felucca_font_t *a, const felucca_font_t *b)
+{
+    return text_w(a, v) <= w ? a : text_w(b, v) <= w ? b : &FONT_S;
+}
+#define ST_TILE RGB(23, 18, 20)
+static void st_wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, int32_t lh, const char *s, uint16_t c)
+{                                        /* un nome su una o due righe, spezzato a uno spazio se si può */
+    char a[24], b[24];
+    uint32_t n = 0, sp = 0, i;
+    while (s[n] && n < sizeof a - 1u) { a[n] = s[n]; n++; }
+    a[n] = 0;
+    if (text_w(f, a) <= w) { text_t(x, y, f, a, c, 0); return; }
+    for (i = 1; i < n; i++)
+        if (a[i] == ' ') { char t0 = a[i]; a[i] = 0; if (text_w(f, a) <= w) sp = i; a[i] = t0; }
+    if (!sp) {                           /* niente spazio buono: una riga sola, tagliata dove ci sta */
+        while (n > 1u && text_w(f, a) > w) a[--n] = 0;
+        text_t(x, y, f, a, c, 0);
+        return;
+    }
+    for (i = 0; a[sp + 1u + i]; i++) b[i] = a[sp + 1u + i];
+    b[i] = 0;
+    a[sp] = 0;
+    while (i > 1u && text_w(f, b) > w) b[--i] = 0;
+    text_t(x, y, f, a, c, 0);
+    text_t(x, y + lh, f, b, c, 0);
+}
+static void st_tile(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t q, uint32_t k, int big)
+{                                        /* un parametro in piastrella: nome grande in alto, valore in basso */
+    kinfo_t K;
+    char nb[2];
+    const char *nm;
+    int hot;
+    uint16_t acc = NIGHT_K[k];
+    if (q == NPARAM)
+        return;
+    if (q < NPARAM) {
+        nm = cell_name((int)q);
+        hot = fm.touched == q && fm.touched_at && plat_ms() - fm.touched_at < TOUCH_MS;
+        K.n = 0; K.frac = st_frac(q);
+        if (PD[q].max <= 16u && PD[q].fmt != F_PCT && PD[q].fmt != F_LTGT) { K.n = PD[q].max + 1u; K.at = pv_shown((int)q); }
+    } else {
+        if (!kinfo(q, &K))
+            return;
+        nm = K.name;
+        hot = K.hot;
+    }
+    cv_rect(x, y - oy, w, h, hot ? RGB(42, 31, 33) : ST_TILE);
+    cv_rect(x, y - oy, w, hot ? 4 : 2, acc);
+    nb[0] = (char)('1' + k); nb[1] = 0;
+    if (big)
+        text_r(x + w - 4, y + 5, &FONT_S, nb, acc, 0);
+    if (big && text_w(&FONT_B, nm) <= w - 22)
+        text_t(x + 5, y + 6, &FONT_B, nm, ST_TXT, 0);
+    else
+        st_wrap(x + 5, y + 6, w - (big ? 22 : 9), &FONT_S, 13, nm, ST_TXT);
+    {
+        int32_t vy = y + h - (big ? 34 : 36), vw = big ? w - 8 : w - 22;
+        if (!big)                        /* (il numero della manopola: in basso a destra, il nome ha tutta la riga) */
+            text_r(x + w - 4, vy + 6, &FONT_S, nb, acc, 0);
+        if (q < NPARAM)
+            value_big(x + 5, vy, (int)q, vw, &FONT_M, hot ? acc : ST_BONE, 0);
+        else
+            text_t(x + 5, vy, st_fit(K.val, vw, &FONT_M, &FONT_B), K.val, hot ? acc : ST_BONE, 0);
+    }
+    if (K.n >= 2u && K.n <= 16u)
+        st_steps(x + 5, y + h - 8, w - 10, 4, K.n, K.at, acc, RGB(35, 27, 29));
+    else
+        st_ladder(x + 5, y + h - 8, w - 10, 4, 12, K.frac, acc, RGB(35, 27, 29));
+}
+/* noctis-bt 3.7: NIGHT, la piastrella compatta delle quattro (2 x 2 sotto il parametro grande): il nome e il numero
+ * della manopola su una riga, il valore grande sotto, la barra in fondo; quella in grande (focus) accesa del suo
+ * colore, anche lei qui, così si vedono sempre tutte e quattro */
+static void st_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t q, uint32_t k, int focus)
+{
+    kinfo_t K;
+    char nb[2];
+    const char *nm;
+    const felucca_font_t *fn;
+    int hot;
+    uint16_t acc = NIGHT_K[k];
+    if (q == NPARAM) {                   /* (nessun comando: la piastrella vuota, scura) */
+        cv_rect(x, y - oy, w, h, RGB(16, 13, 14));
+        return;
+    }
+    if (q < NPARAM) {
+        nm = cell_name((int)q);
+        hot = fm.touched == q && fm.touched_at && plat_ms() - fm.touched_at < TOUCH_MS;
+        K.n = 0; K.frac = st_frac(q);
+        if (PD[q].max <= 16u && PD[q].fmt != F_PCT && PD[q].fmt != F_LTGT) { K.n = PD[q].max + 1u; K.at = pv_shown((int)q); }
+    } else {
+        if (!kinfo(q, &K))
+            return;
+        nm = K.name;
+        hot = K.hot;
+    }
+    cv_rect(x, y - oy, w, h, hot ? RGB(46, 33, 35) : focus ? RGB(34, 26, 28) : ST_TILE);
+    cv_rect(x, y - oy, w, focus || hot ? 3 : 2, acc);
+    if (focus)                           /* (quella in grande: un filo del suo colore a sinistra) */
+        cv_rect(x, y - oy, 2, h, acc);
+    nb[0] = (char)('1' + k); nb[1] = 0;
+    text_r(x + w - 4, y + 5, &FONT_S, nb, acc, 0);
+    fn = st_fit(nm, w - 20, &FONT_S, &FONT_XS);
+    text_t(x + 6, y + (fn == &FONT_S ? 5 : 7), fn, nm, focus || hot ? acc : ST_TXT, 0);
+    if (q < NPARAM)
+        value_big(x + 6, y + 23, (int)q, w - 12, &FONT_M, hot ? acc : ST_BONE, 0);
+    else
+        text_t(x + 6, y + 23, st_fit(K.val, w - 12, &FONT_M, &FONT_B), K.val, hot ? acc : ST_BONE, 0);
+    if (K.n >= 2u && K.n <= 16u)
+        st_steps(x + 6, y + h - 7, w - 12, 3, K.n, K.at, acc, RGB(35, 27, 29));
+    else
+        st_ladder(x + 6, y + h - 7, w - 12, 3, 14, K.frac, acc, RGB(35, 27, 29));
+}
+static int st_hot(void)                  /* un parametro della pagina appena girato */
+{
+    uint32_t k;
+    kinfo_t K;
+    for (k = 0; k < 4u; k++) {
+        uint32_t q = (uint32_t)page_knob(fm.page, k);
+        if (q < NPARAM ? (fm.touched == q && fm.touched_at && plat_ms() - fm.touched_at < TOUCH_MS)
+                       : (q > NPARAM && kinfo(q, &K) && K.hot))
+            return 1;
+    }
+    return 0;
+}
+static uint32_t night_sig(void)          /* (per ridisegnare la fascia sotto: lo stile, la vista, cosa è acceso) */
+{
+    uint32_t k, h = look.style | (uint32_t)look.page_view << 2 | (uint32_t)look.zoom_off << 3 | (uint32_t)st_hot() << 4;
+    kinfo_t K;
+    if (look.style != 1u)
+        return h;
+    for (k = 0; k < 4u; k++) {
+        uint32_t q = (uint32_t)page_knob(fm.page, k);
+        if (q > NPARAM && kinfo(q, &K))
+            h = h * 31u + K.at + (uint32_t)(K.frac * 200.0f) * 7u + (uint32_t)K.hot * 3u + (uint32_t)(uint8_t)K.val[0] * 11u + (uint32_t)(uint8_t)K.val[1];
+    }
+    return h;
+}
+/* noctis-bt 3.7: le pagine SEQ in NIGHT: la striscia dei passi in alto (y 36 .. 90, la stessa di CLASSIC), che si vede
+ * mentre si registra; 0 se la pagina non è una SEQ */
+static int night_scope(void)
+{
+    if (fm.page >= PG_SEQ && fm.page <= PG_SEQ3)
+        seq_scope(0);
+    else if (fm.page == PG_BSEQ || fm.page == PG_BSEQ2 || fm.page == PG_BSEQ3)
+        seq_scope(1);
+    else if (fm.page == PG_DSEQ || fm.page == PG_DSEQ2 || fm.page == PG_DSEQ3)
+        dseq_scope();
+#if FRS_MIDI_OUT
+    else if (fm.page == PG_MSEQ || fm.page == PG_MSEQ2 || fm.page == PG_MSEQ3)
+        seq_scope(2);
+#endif
+#if FRS_LSEQ
+    else if (fm.page == PG_LSEQ || fm.page == PG_LSEQ2 || fm.page == PG_LSEQ3)
+        seq_scope_lead();
+#endif
+    else
+        return 0;
+    return 1;
+}
+static void style_page(void)             /* VIEW PAGE: il nome della pagina grande, i suoi quattro sotto */
+{
+    const char *pn = page_name(fm.page);
+    uint32_t k;
+    cv_rect(0, R2 - oy, 240, 240 - R2, RGB(12, 10, 11));
+    if (!night_scope()) {                /* (una SEQ: i suoi passi al posto del nome) */
+        text_t(10, 40, st_fit(pn, 220, &FONT_L, &FONT_B), pn, ST_BONE, 0);
+        cv_rect(10, 84 - oy, 220, 2, track_col());
+    }
+    for (k = 0; k < 4u; k++)
+        st_tile(8 + (int32_t)(k & 1u) * 114, 94 + (int32_t)(k >> 1) * 72, 110, 68, (uint32_t)page_knob(fm.page, k), k, 1);
+}
+static void style_night(void)
+{
+    static uint32_t focus = NPARAM, fpage = NPAGES;
+    uint32_t k, fk = 4u, p, t = 0;
+    int sc;
+    kinfo_t K;
+    char b[8];
+    cv_rect(0, R2 - oy, 240, 240 - R2, RGB(12, 10, 11));
+    if (fpage != fm.page) { fpage = fm.page; focus = NPARAM; }
+    for (k = 0; k < 4u; k++) {           /* il parametro in grande: l'ultimo girato su questa pagina, se no il primo */
+        uint32_t q = (uint32_t)page_knob(fm.page, k);
+        if (q < NPARAM ? (fm.touched == q && fm.touched_at && plat_ms() - fm.touched_at < TOUCH_MS)
+                       : (q > NPARAM && kinfo(q, &K) && K.hot))
+            focus = q;
+    }
+    for (k = 0; k < 4u; k++)
+        if ((uint32_t)page_knob(fm.page, k) == focus && focus != NPARAM)
+            fk = k;
+    for (k = 0; k < 4u && fk == 4u; k++)
+        if ((uint32_t)page_knob(fm.page, k) != NPARAM)
+            fk = k;
+    p = (uint32_t)page_knob(fm.page, fk);
+    sc = night_scope();
+    if (sc) {                            /* noctis-bt 3.7: una SEQ: i passi in alto, il parametro su una riga sotto */
+        const char *nm;
+        char vt[24];
+        if (p < NPARAM) {
+            nm = cell_name((int)p);
+            value_text((int)p, (uint8_t)pv_shown((int)p), vt);
+            K.n = 0; K.frac = st_frac(p);
+            if (PD[p].max <= 16u && PD[p].fmt != F_PCT && PD[p].fmt != F_LTGT) { K.n = PD[p].max + 1u; K.at = pv_shown((int)p); }
+        } else {
+            kinfo(p, &K);
+            nm = K.name;
+            vt[0] = 0;
+            text_cat(vt, K.val);
+        }
+        text_r(230, 94, &FONT_B, vt, ST_BONE, 0);
+        text_t(10, 94, st_fit(nm, 226 - text_tw(&FONT_B, vt, 0) - 16, &FONT_B, &FONT_S), nm, NIGHT_K[fk], 0);
+    } else if (p < NPARAM) {
+        text_t(10, 35, st_fit(cell_name((int)p), 220, &FONT_B, &FONT_S), cell_name((int)p), NIGHT_K[fk], 0);
+        value_big(10, 54, (int)p, 220, &FONT_L, ST_BONE, 0);
+        K.n = 0; K.frac = st_frac(p);
+        if (PD[p].max <= 16u && PD[p].fmt != F_PCT && PD[p].fmt != F_LTGT) { K.n = PD[p].max + 1u; K.at = pv_shown((int)p); }
+    } else {
+        kinfo(p, &K);
+        text_t(10, 35, st_fit(K.name, 220, &FONT_B, &FONT_S), K.name, NIGHT_K[fk], 0);
+        text_t(10, 54, st_fit(K.val, 220, &FONT_L, &FONT_B), K.val, ST_BONE, 0);
+    }
+    if (sc) {
+        /* (la riga del parametro: sopra) */
+    } else if (fm.page == PG_IKEDA_EDIT && noctis_ikeda()) {   /* DRUM WRITE: la riga della voce, passo per passo */
+        ikeda_engine_t *ik = noctis_ikeda();
+        uint32_t vi = ik_ui.voice % IKEDA_NVOICES, n = ik->len ? ik->len : 32u, i;
+        for (i = 0; i < n && i < 32u; i++) {
+            uint32_t hv = (uint32_t)((ik->rows[vi] >> (i * 2u)) & 3u);
+            int32_t x = 10 + (int32_t)i * 7;
+            uint16_t c = hv >= 2u ? NIGHT_K[0] : hv ? ST_BONE : (i % 4u ? RGB(35, 27, 29) : RGB(58, 46, 46));
+            cv_rect(x, 88 - oy, 5, 12, c);
+            if (i == ik_ui.step)
+                cv_rect(x, 102 - oy, 5, 2, NIGHT_K[1]);
+        }
+    } else if (K.n >= 2u && K.n <= 16u) {    /* una scelta da un elenco: un trattino per scelta, acceso il suo */
+        st_steps(10, 92, 222, 8, K.n, K.at, NIGHT_K[fk], RGB(35, 27, 29));
+    } else {
+        st_ladder(10, 92, 222, 8, 28, K.frac, NIGHT_K[fk], RGB(35, 27, 29));
+    }
+    (void)b;
+    (void)t;
+    for (k = 0; k < 4u; k++) {           /* noctis-bt 3.7: tutte e quattro, 2 x 2 (quella in grande accesa) */
+        int32_t gy = sc ? 114 : 108, th = sc ? 58 : 60;
+        st_cell(4 + (int32_t)(k & 1u) * 118, gy + (int32_t)(k >> 1) * (th + 4), 114, th,
+                (uint32_t)page_knob(fm.page, k), k, k == fk);
+    }
+}
+static void st_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    int32_t dy, dx;
+    for (dy = -r; dy <= r; dy++) {
+        for (dx = r; dx > 0 && dx * dx + dy * dy > r * r; dx--)
+            ;
+        cv_rect(cx - dx, cy + dy - oy, 2 * dx + 1, 1, c);
+    }
+}
+static void style_carbon(void)
+{
+    static const int32_t CX[4] = {62, 178, 62, 178}, CY[4] = {80, 80, 176, 176};
+    uint32_t k;
+    cv_rect(0, R2 - oy, 240, 240 - R2, RGB(14, 14, 15));
+    for (k = 0; k < 4u; k++) {
+        uint32_t p = (uint32_t)page_knob(fm.page, k), i;
+        int32_t cx = CX[k], cy = CY[k], r = 36;
+        float f;
+        if (p >= NPARAM)
+            continue;
+        f = st_frac(p);
+        {                                /* una scelta da un elenco (forme, modi, preset, sì/no): un selettore, non una manopola */
+            char vt[24];
+            value_text((int)p, (uint8_t)pv_shown((int)p), vt);
+            if (!(vt[0] >= '0' && vt[0] <= '9') && vt[0] != '-' && vt[0] != '+' && vt[0] != '.') {
+                uint32_t n = PD[p].max + 1u, j;
+                cv_rect(cx - 52, cy - 26 - oy, 104, 52, RGB(24, 24, 26));
+                cv_rect(cx - 52, cy - 26 - oy, 104, 2, CARB_K[k]);
+                text_c(cx, cy - 14, text_w(&FONT_B, vt) <= 98 ? &FONT_B : &FONT_S, vt, ST_BONE, 0);
+                if (n <= 16u)            /* dove sei nell'elenco: un trattino per scelta */
+                    for (j = 0; j < n; j++) {
+                        int32_t sw = 96 / (int32_t)n;
+                        cv_rect(cx - 48 + (int32_t)j * sw, cy + 12 - oy, sw - 2, 4, j == pv_shown((int)p) ? CARB_K[k] : RGB(52, 52, 56));
+                    }
+                else {
+                    cv_rect(cx - 48, cy + 13 - oy, 96, 2, RGB(52, 52, 56));
+                    cv_rect(cx - 48 + (int32_t)(f * 92.0f), cy + 10 - oy, 4, 8, CARB_K[k]);
+                }
+                text_c(cx, cy + r + 4, &FONT_S, cell_name((int)p), CARB_K[k], 1);
+                continue;
+            }
+        }
+        st_disc(cx, cy, r - 8, RGB(24, 24, 26));
+        for (i = 0; i <= 20u; i++) {     /* la corona di tacche: lunghe ogni quarto, accese fino al valore */
+            float a = 2.3562f + 4.7124f * (float)i / 20.0f, ca = fm_cosf(a), sa = fm_sinf(a);
+            int32_t r0 = r - 5, r1 = r + (i % 5u ? 0 : 3);
+            uint16_t c = (float)i / 20.0f <= f + 0.001f ? CARB_K[k] : RGB(44, 44, 47);
+            cv_line(cx + (int32_t)(r0 * ca), cy + (int32_t)(r0 * sa) - oy, cx + (int32_t)(r1 * ca), cy + (int32_t)(r1 * sa) - oy, c);
+            if (!(i % 5u))
+                cv_line(cx + (int32_t)(r0 * ca) + 1, cy + (int32_t)(r0 * sa) - oy, cx + (int32_t)(r1 * ca) + 1, cy + (int32_t)(r1 * sa) - oy, c);
+        }
+        {                                /* l'indice bianco */
+            float a = 2.3562f + 4.7124f * f, ca = fm_cosf(a), sa = fm_sinf(a);
+            cv_line(cx + (int32_t)(14 * ca), cy + (int32_t)(14 * sa) - oy, cx + (int32_t)(26 * ca), cy + (int32_t)(26 * sa) - oy, ST_BONE);
+            cv_line(cx + (int32_t)(14 * ca) + 1, cy + (int32_t)(14 * sa) - oy, cx + (int32_t)(26 * ca) + 1, cy + (int32_t)(26 * sa) - oy, ST_BONE);
+        }
+        value_big(cx, cy - 10, (int)p, 2 * r - 12, &FONT_B, ST_BONE, 1);
+        text_c(cx, cy + r + 4, &FONT_S, cell_name((int)p), CARB_K[k], 1);
+    }
+}
+static void style_draw(void)
+{
+    if (look.style == 1u && look.page_view && !st_hot())   /* PAGE: la pagina; girando, il parametro grande */
+        style_page();
+    else if (look.style == 1u)
+        style_night();
+    else
+        style_carbon();
+}
+
+/* noctis-bt NIGHT: DRUM MUTE e BLUETOOTH, a tutto schermo come le altre pagine */
+static void night_tile(int32_t x, int32_t y, int32_t w, uint32_t q, uint16_t acc, char num)
+{
+    kinfo_t K;
+    char b[2];
+    if (!kinfo(q, &K))
+        return;
+    cv_rect(x, y - oy, w, 50, RGB(23, 18, 20));
+    cv_rect(x, y - oy, w, 2, acc);
+    b[0] = num; b[1] = 0;
+    text_t(x + 5, y + 5, &FONT_S, b, acc, 0);
+    label_s(x + 16, y + 5, w - 18, K.name, RGB(140, 127, 120));
+    text_t(x + 5, y + 24, st_fit(K.val, w - 10, &FONT_M, &FONT_B), K.val, K.hot ? acc : ST_BONE, 0);
+}
+static void night_mute(void)
+{
+    static const char *const VNAME[12] = {"KICK", "SNARE", "L.TOM", "CLAP", "PERC1", "C.HAT", "O.HAT", "RIDE", "M.TOM", "H.TOM", "CRASH", "PERC2"};
+    static const char *const PNAME[12] = {"SUB L", "SUB S", "CLICK", "CUT4K", "SIN1K", "SIN10", "TICK", "PING", "SUB 2", "SUB 3", "CUT14", "PULSE"};
+    ikeda_engine_t *ik = noctis_ikeda();
+    uint32_t i;
+    cv_rect(0, R2 - oy, 240, 240 - R2, RGB(12, 10, 11));
+    if (!ik)
+        return;
+    for (i = 0; i < 12u; i++) {
+        int32_t x = 8 + (int32_t)(i & 3u) * 57, y = 38 + (int32_t)(i >> 2) * 46;
+        int muted = (ik->mute_mask >> i) & 1u, hit = !muted && ik->v[i].active, here = i == ik_ui.voice % IKEDA_NVOICES;
+        const char *nm = (ik->kit % 10u) == 4u ? PNAME[i] : VNAME[i];
+        uint16_t bg = hit ? NIGHT_K[3] : muted ? RGB(16, 13, 14) : RGB(23, 18, 20);
+        cv_rect(x, y - oy, 53, 42, bg);
+        cv_rect(x, y - oy, 53, 2, muted ? RGB(58, 46, 46) : NIGHT_K[1]);
+        if (here) {
+            cv_rect(x, y + 40 - oy, 53, 2, ST_BONE);
+            cv_rect(x, y - oy, 2, 42, ST_BONE);
+            cv_rect(x + 51, y - oy, 2, 42, ST_BONE);
+        }
+        text_c(x + 27, y + 6, st_fit(nm, 50, &FONT_B, &FONT_S), nm, hit ? RGB(12, 10, 11) : muted ? RGB(90, 79, 75) : ST_BONE, 0);
+        text_c(x + 27, y + 26, &FONT_S, muted ? "MUTE" : "ON", hit ? RGB(12, 10, 11) : muted ? NIGHT_K[0] : NIGHT_K[1], 0);
+    }
+    night_tile(8, 180, 110, K_IK_MALL, NIGHT_K[0], '1');
+    night_tile(122, 180, 110, K_IK_MTOG, NIGHT_K[2], '3');
+}
+static void night_bt(void)
+{
+    char t[32], name[21];
+    int i, n = btdev_count(), pick = btdev_pick(), rssi = 0;
+    cv_rect(0, R2 - oy, 240, 240 - R2, RGB(12, 10, 11));
+    btdev_title(t);
+    text_t(10, 40, &FONT_S, "K1 SCEGLI    SAVE COLLEGA", RGB(140, 127, 120), 0);
+    text_t(10, 58, st_fit(t, 220, &FONT_B, &FONT_S), t, btdev_ready() ? NIGHT_K[1] : NIGHT_K[3], 0);
+    cv_rect(10, 82 - oy, 222, 2, RGB(35, 27, 29));
+    if (!n)
+        text_t(10, 100, &FONT_B, btdev_busy() ? "" : "CERCO...", RGB(90, 79, 75), 0);
+    for (i = 0; i < n && i < 5; i++) {
+        int32_t y = 90 + i * 29;
+        if (!btdev_found(i, name, &rssi))
+            continue;
+        if (i == pick) {
+            cv_rect(8, y - oy, 224, 26, RGB(23, 18, 20));
+            cv_rect(8, y - oy, 3, 26, NIGHT_K[1]);
+        }
+        text_t(18, y + 4, &FONT_B, name[0] ? name : "(senza nome)", i == pick ? ST_BONE : RGB(140, 127, 120), 0);
+    }
+}
+/* noctis-bt: la HOME negli stili NIGHT e CARBON: righe grandi per traccia, i tre comandi A B C in piastrelle */
+static void home_styled(void)
+{
+    static const char *const INAME[5] = {"DRUM", "DRONE", "AURA", "BASS", "LEAD"};
+    static const char *const KTAG[10] = {"GLT", "808", "909", "IND", "PLS", "C78", "DUB", "8BT", "MUT", "FLR"};
+    const int carb = look.style == 2u;
+    const uint16_t *KC = carb ? CARB_K : NIGHT_K;
+    const uint16_t bg = carb ? RGB(14, 14, 15) : RGB(12, 10, 11), tile = carb ? RGB(26, 26, 28) : ST_TILE,
+                   tile_on = carb ? RGB(44, 44, 48) : RGB(42, 31, 33), off = carb ? RGB(48, 48, 52) : RGB(35, 27, 29);
+    const uint16_t TC[5] = {KC[0], ST_BONE, KC[1], KC[3], KC[2]};
+    ikeda_engine_t *ik = noctis_ikeda();
+    char b[24];
+    int32_t i;
+    uint32_t sel_t = ik_ui.sel ? 0u : st.lead ? 4u : st.bass ? 3u : st.glint ? 2u : 1u;
+    cv_rect(0, R2 - oy, 240, 240 - R2, bg);
+    b[0] = 0;                            /* la scala a sinistra, i BPM e la scena a destra */
+    text_cat(b, NOTE_NAME[st.v[P_ROOT] % 12u]);
+    text_cat(b, " ");
+    text_cat(b, SCALE_NAME[st.v[P_SCALE] % NSCALES]);
+    text_t(8, 36, st_fit(b, 120, &FONT_B, &FONT_S), b, KC[1], 0);
+    b[0] = 0;
+    int_text((int32_t)(st.v[P_TEMPO] + 30u), b);
+    text_cat(b, " BPM");
+    text_r(232, 36, &FONT_B, b, ST_TXT, 0);
+    for (i = 0; i < 5; i++) {
+        int32_t y = 58 + i * 26;
+        int sel = (uint32_t)i == sel_t;
+        int p_lvl = i == 0 ? P_IK_LVL : i == 1 ? P_MX_DRONE : i == 2 ? P_MX_GLINT : i == 3 ? P_MX_BASS
+#if FRS_LEAD
+                  : P_MX_LEAD;
+#else
+                  : P_MX_CLOUD;
+#endif
+        uint32_t lv = st.v[p_lvl];
+        cv_rect(8, y - oy, 224, 23, sel ? tile_on : tile);
+        cv_rect(8, y - oy, sel ? 5 : 3, 23, TC[i]);
+        text_t(18, y + 3, &FONT_B, INAME[i], sel ? ST_BONE : ST_TXT, 0);
+        if (i == 0 && ik) {              /* la batteria: kit, pattern, e i 32 passi */
+            int32_t sx;
+            uint32_t s2, v;
+            b[0] = 0;
+            text_cat(b, KTAG[ik->kit % 10u]);
+            text_cat(b, " ");
+            text_cat(b, ik->on ? IKEDA_PATS[ik->pat_idx % IKEDA_NPATS].name : "OFF");
+            label_s(76, y + 1, 124, b, ik->on ? ST_TXT : RGB(120, 110, 104));
+            for (s2 = 0; s2 < 32u; s2++) {
+                int hit = 0;
+                for (v = 0; v < IKEDA_NVOICES; v++)
+                    if ((ik->rows[v] >> (s2 * 2u)) & 3u)
+                        hit = 1;
+                sx = 76 + (int32_t)s2 * 4;
+                cv_rect(sx, y + 17 - oy, 3, 3, ik->on && s2 == ik->step ? ST_BONE : hit ? TC[0] : off);
+            }
+        } else {
+            uint32_t n = 14u, k2, lit = (lv * n + PD[p_lvl].max / 2u) / PD[p_lvl].max;
+            for (k2 = 0; k2 < n; k2++)
+                cv_rect(76 + (int32_t)k2 * 9, y + 7 - oy, 7, 9, k2 < lit ? TC[i] : off);
+        }
+        b[0] = 0;
+        int_text((int32_t)(lv * 100u / PD[p_lvl].max), b);
+        text_r(228, y + 3, &FONT_B, b, sel ? ST_BONE : ST_TXT, 0);
+    }
+    {                                    /* A TRACK, B il preset, C il timbro: girando, quello acceso */
+        static const char *const LB[3] = {"TRACK", "B", "C"};
+        uint32_t M[3] = {P_KB, track_preset(), track_algo()};
+        for (i = 0; i < 3; i++) {
+            int32_t x = 8 + i * 76;
+            int hot = touched_now() && fm.touched == M[i];
+            cv_rect(x, 192 - oy, 72, 44, hot ? tile_on : tile);
+            cv_rect(x, 192 - oy, 72, 2, i == 0 ? TC[sel_t] : KC[i]);
+            if (i == 0)
+                text_t(x + 5, 196, &FONT_S, LB[0], RGB(170, 160, 150), 0);
+            else
+                label_s(x + 5, 196, 64, pd_name(M[i]), RGB(170, 160, 150));
+            if (i == 0) {
+                const char *tn = ik_ui.sel ? "DRUM" :
+#if FRS_MIDI_OUT
+                                 mout.sel ? "MIDI" :
+#endif
+                                 INAME[sel_t];
+                text_t(x + 5, 212, &FONT_M, tn, TC[sel_t], 0);
+            } else {
+#if FRS_MIDI_OUT
+                if (mout.sel) {
+                    kinfo_t K;
+                    if (kinfo(i == 1 ? K_MO_CH : K_MO_RET, &K))
+                        text_t(x + 5, 212, st_fit(K.val, 64, &FONT_M, &FONT_B), K.val, ST_BONE, 0);
+                    continue;
+                }
+#endif
+                {
+                    char vt[24];
+                    value_text((int)M[i], (uint8_t)pv_shown((int)M[i]), vt);
+                    text_t(x + 5, 214, st_fit(vt, 64, &FONT_B, &FONT_S), vt, hot ? KC[i] : ST_BONE, 0);
+                }
+            }
+        }
+    }
+}
+
+static int night_full(void)
+{
+    if (look.style && fm.page == PG_SON && !fm.help && !overlay_on()) { home_styled(); return 1; }
+    if (look.style != 1u || fm.help || overlay_on())
+        return 0;
+    if (fm.page == PG_IKEDA_MUTE) { night_mute(); return 1; }
+    if (fm.page == PG_BT) { night_bt(); return 1; }
+    return 0;
+}
+
 static void middle(float t)
 {
 #if defined PLAT_HOST && !defined PLAT_WEB
@@ -4142,11 +5549,15 @@ static void middle(float t)
     ui.tonew = 0;
     lroll.on = 0;
     band(R2, 144);
-    if (overlay_on()) {                  /* the value large, over a dimmed river */
+    if (night_full()) {
+        band_blit(R2);
+        return;
+    }
+    if (overlay_on()) {                  /* the value large, over a clean obsidian card */
         int p = fm.touched;
-        river(R2, fm.page == PG_SON ? HZ_HOME : HZ, 0.35f, 0, t);
-        if (fm.page == PG_SON)
-            strata(0.5f);
+        cv_rect(ML, 34 - oy, MR - ML + 1, 74, RGB(12, 14, 18));
+        hline(ML, MR, 34, C_LAMP);
+        hline(ML, MR, 108, C_STEEL);
 #if FRS_MIDI_OUT
         uint32_t mk = mout_big() ? mout.at_p : 0u;   /* MIDI's: the track, or B's CHANNEL, C's OCTAVE (card #164) */
         const char *nm = mk ? mout_name(mk) : pd_name((uint32_t)p);
@@ -4162,20 +5573,23 @@ static void middle(float t)
         } else
 #endif
         {
-            int32_t w = BADGE_W + text_tw(&FONT_XS, nm, 3), x0 = 120 - w / 2;
+            int32_t w = BADGE_W + text_tw(&FONT_B, nm, 1), x0 = 120 - w / 2;
             if (mk)
                 badge(x0 + 7, 43, mk == K_MO_CH ? CN_BADGE_PRESETS : CN_BADGE_ALGO, 0);
             else
                 badge_of(x0 + 7, 43, p, fm.touched_enc);
-            text_t(x0 + BADGE_W, 36, &FONT_XS, nm, C_MIST, 3);
+            text_t(x0 + BADGE_W, 34, &FONT_B, nm, C_MIST, 1);   /* noctis-bt: il nome girato a 16 px */
         }
-        if (p == P_KB && !mk) {          /* TRACK: its name, a step each track (DRONE .. LEAD, MIDI: card #164) */
-            uint32_t n = PD[P_KB].max + 1u + FRS_MIDI_OUT, at = MOUT_SEL() ? n - 1u : st.v[P_KB];
+        if (p == P_KB && !mk) {          /* TRACK: DRUM (0), DRONE..LEAD, MIDI */
+            uint32_t n = PD[P_KB].max + 2u + FRS_MIDI_OUT;
+            uint32_t at = ik_ui.sel ? 0u : MOUT_SEL() ? n - 1u : st.v[P_KB] + 1u;
+            if (ik_ui.sel)
+                text_c(120, 52, &FONT_L, "DRUM", C_RED, 0);
 #if FRS_MIDI_OUT
-            if (mout.sel)
+            else if (mout.sel)
                 text_c(120, 52, &FONT_L, "MIDI", C_FOG, 0);
-            else
 #endif
+            else
                 value_big(120, 52, p, 200, &FONT_L, C_FOG, 1);
             steps(120 - (int32_t)(n - 1u) * 5, 91, 120, n, at);
 #if FRS_MIDI_OUT
@@ -4197,13 +5611,25 @@ static void middle(float t)
                 gauge(60, 92, 120, (float)pv_shown(p) / (float)PD[p].max, C_LAMP);
         }
     } else if (fm.page == PG_SON) {
-        river(R2, HZ_HOME, 1.0f, 1, t);
-        river_status();
-        strata(1.0f);
+        noctis_home(t);
+    } else if (fm.page == PG_BT) {
+        bt_page();
+    } else if (fm.page == PG_IKEDA_MUTE) {
+        drum_mute_grid();
     } else if (fm.page == PG_MIXER) {
         mixer();
-    } else {                             /* an edit page: the river as a strip above the grid */
-        if (fm.page == PG_MASTER)
+    } else if (!overlay_on() && style_on()) {   /* noctis-bt: STYLE NIGHT / CARBON */
+        style_draw();
+    } else {                             /* an edit page: NOCTIS giant knob readout when turning, clean info/scope when idle */
+        if (fm.page != PG_SCENES && fm.page != PG_SAVE && fm.page != PG_SAVEAS && noctis_knob_banner()) {
+            /* Giant parameter name + 32px value rendered in y=33..97 */
+        } else if (fm.page == PG_IKEDA1 || fm.page == PG_IKEDA_EDIT || fm.page == PG_IKEDA2)
+            ikeda_scope();
+        else if (fm.page == PG_KEYLIGHTS)
+            keylights_scope();
+        else if (fm.page == PG_SCCHAIN)
+            chain_scope();
+        else if (fm.page == PG_MASTER)
             gr_meter();
         else if (fm.page >= PG_LFO1 && fm.page <= PG_LFO3T)
             lfo_scope(fm.page >= PG_LFO3 ? 2u : fm.page >= PG_LFO2 ? 1u : 0u);
@@ -4222,6 +5648,10 @@ static void middle(float t)
             arp_scope(2);
         else if (fm.page == PG_MSEQ || fm.page == PG_MSEQ2 || fm.page == PG_MSEQ3)
             seq_scope(2);
+#if FRS_LSEQ
+        else if (fm.page == PG_LSEQ || fm.page == PG_LSEQ2 || fm.page == PG_LSEQ3)
+            seq_scope_lead();
+#endif
         else if (fm.page == PG_MNOENV)
             no_midi();
         else if (fm.page == PG_KEYS && mout.sel)   /* (MIDI's own KEYS, card #194) */
@@ -4255,12 +5685,10 @@ static void middle(float t)
         }
         else if (fm.page == PG_ROUTING)
             routing_scope();
-        else if (fm.page == PG_SCREEN) {   /* why one would turn ANIMATIONS (the user's words) */
-            text_t(ML, 50, &FONT_XS, "REDUCE ANIMATIONS TO SAVE", C_MIST, 1);
-            text_t(ML, 62, &FONT_XS, "CPU IN HEAVY SCENES", C_MIST, 1);
+        else if (fm.page != PG_SCENES && fm.page != PG_SAVE && fm.page != PG_SAVEAS) {
+            if (!noctis_page_info())
+                noctis_info_banner(page_name(fm.page), "TURN K1-K4 TO EDIT", track_col());
         }
-        else if (fm.page != PG_SCENES && fm.page != PG_SAVE && fm.page != PG_SAVEAS)
-            river(R2, 86, 0.45f, 0, t);
         if (fm.page == PG_SAVE) {
             save_tiles();
         } else if (fm.page == PG_SAVEAS) {
@@ -4291,6 +5719,15 @@ static void footer(void)
 {
     band(R3, 64);
     ui.stack = 0;
+    if (night_full()) {
+        band_blit(R3);
+        return;
+    }
+    if (!overlay_on() && style_on()) {   /* noctis-bt: lo stile disegna anche la fascia sotto */
+        style_draw();
+        band_blit(R3);
+        return;
+    }
 #if FRS_MIDI_OUT
     if ((overlay_on() || fm.page == PG_SON) && mout.sel) {
         mout_hands();
@@ -4338,15 +5775,21 @@ static void footer(void)
                 badge(x0 + 7, 199, i == 0u ? CN_BADGE_SELECT : i == 1u ? CN_BADGE_PRESETS : CN_BADGE_ALGO, 0);
                 text_t(x0 + BADGE_W, 192, &FONT_XS, lb[i], lc, tr);
             }
-            if (i == 0)
-                value_big(ML, 207, (int)M[i], 44, &FONT_M, vc, 0);
-            else if (i == 1)
+            if (i == 0) {
+                if (ik_ui.sel)
+                    cv_text(ML, 207 - oy, &FONT_M, "DRUM", C_RED);
+                else
+                    value_big(ML, 207, (int)M[i], 44, &FONT_M, vc, 0);
+            } else if (i == 1)
                 value_big(120, 207, (int)M[i], 92, &FONT_M, vc, 1);
             else
                 value_big(MR, 207, (int)M[i], 60, &FONT_M, vc, 2);
         }
     } else if (fm.page == PG_SAVE || fm.page == PG_SAVEAS) {
         flow_foot("NEXT");
+    } else if (fm.page == PG_IKEDA_MUTE) {
+        cell(ML, 180, K_IK_MALL);
+        cell(130, 180, K_IK_MTOG);
     } else if (fm.page == PG_MIXER) {
         mixer_footer();
     } else if (fm.page == PG_SCENES) {   /* MORPH, LOAD and K4's place, empty: three, narrower */
@@ -4582,43 +6025,107 @@ static void logo_draw(float out, float t)
     }
 }
 
-/* the whole screen in two bands: the sky's granules and the water behind, the glints around, the site up in the sky,
- * the logo, the tagline under it, the author at the bottom. still: the splash, before anything plays */
-static void logo_scene(float t, int still)
+/* NOCTIS original datamatics boot logo & audio-reactive geometric animation */
+/* noctis-bt: la schermata iniziale (e quella del logo) negli stili NIGHT e CARBON, senza il logo di FRASIL */
+static void logo_style(float t)
 {
-    live_t L = live_now(still);
-    float dt = t - ui.lt;
-    int32_t b;
-    ui.lt = t;
-    if (dt < 0.0f || dt > 0.25f)         /* (its first frame, or back to it after a while) */
-        dt = 0.05f;
-    if (L.frozen)
-        t = ui.stillt;                   /* set: the granules stop where they are */
-    else {                               /* their paces added up a frame at a time: t times a pace the sound changes
-                                          * would leap ahead as a pad comes in, and race back as it fades */
-        ui.gph += dt * L.speed;
-        ui.wph += dt * (0.7f + 0.3f * L.speed);
-    }
+    int32_t b, i;
+    uint16_t bone = RGB(236, 228, 216);
     for (b = 0; b < 2; b++) {
         band(b ? 144 : 0, b ? 96 : 144);
-        water_body(&L);
-        granules(t, &L);
-        water(&L);
-        if (!still)
-            glints(0, 150, 1.0f);
-        logo_draw(L.out, t);
-        text_c(120, 176, &FONT_T, APP_TAGLINE, mix565(C_MIST, C_ICE, (int32_t)(6.0f + 12.0f * L.out)), 2);
-        text_c(120, 44, &FONT_S, APP_SITE, C_FOG, 1);   /* the site: its River keeps and edits the scenes */
-        text_c(120, 62, &FONT_T, APP_SITE_NOTE, C_MIST, 2);
-        text_c(120, 218, &FONT_S, APP_AUTHOR, C_WHITE, 1);
-        {                                /* the version, top right ("DEV" but for a release) */
+        cv_rect(0, 0 - oy, 240, 240, C_BG);
+        if (look.style == 2u) {          /* CARBON: una corona di tacche attorno al nome, che si accende girando */
+            int32_t lit = (int32_t)(t * 14.0f) % 48;
+            for (i = 0; i < 48; i++) {
+                float a = 6.2831853f * (float)i / 48.0f - 1.5708f, ca = fm_cosf(a), sa = fm_sinf(a);
+                int32_t r0 = 70, r1 = 78 + (i % 6 ? 0 : 5);
+                int32_t d = (lit - i + 48) % 48;
+                uint16_t c = d < 12 ? mix565(C_STEEL, C_LAMP, 32 - d * 2) : C_STEEL;
+                cv_line(120 + (int32_t)(r0 * ca), 104 + (int32_t)(r0 * sa) - oy, 120 + (int32_t)(r1 * ca), 104 + (int32_t)(r1 * sa) - oy, c);
+            }
+            text_c(120, 84, &FONT_L, "NOCTIS", bone, 2);
+            text_c(120, 118, &FONT_B, "B T", C_LAMP, 3);
+        } else {                         /* NIGHT: una scala a led che respira sotto il nome */
+            for (i = 0; i < 28; i++) {
+                float p = 0.5f + 0.5f * sn(t * 0.7f + (float)i * 0.23f);
+                int32_t h = 6 + (int32_t)(40.0f * p);
+                cv_rect(12 + i * 8, 176 - h - oy, 6, h, i % 7 == 3 ? C_RED : mix565(C_BG, C_ICE, 8 + (int32_t)(18.0f * p)));
+            }
+            text_c(120, 60, &FONT_L, "NOCTIS", bone, 2);
+            text_c(120, 96, &FONT_B, "B T", C_RED, 3);
+        }
+        text_c(120, 192, &FONT_S, "DRONE  GLITCH  MIDI", C_MIST, 1);
+        {
+            char v[16] = {0};
+            text_cat(v, "v");
+            text_cat(v, APP_VERSION);
+            text_c(120, 214, &FONT_S, v, C_SLATE, 1);
+        }
+        band_lcd((uint32_t)oy);
+    }
+}
+
+static void logo_scene(float t, int still)
+{
+    if (look.style) {
+        logo_style(t);
+        return;
+    }
+    live_t L = live_now(still);
+    float dt = t - ui.lt;
+    int32_t b, x, y, i;
+    int32_t ly0 = 92;
+    int32_t scan_x = (int32_t)((t * 90.0f)) % 240;
+    ui.lt = t;
+    if (dt < 0.0f || dt > 0.25f)
+        dt = 0.05f;
+    if (!L.frozen)
+        ui.gph += dt * L.speed;
+    for (b = 0; b < 2; b++) {
+        band(b ? 144 : 0, b ? 96 : 144);
+        /* Precision dark-brutalist grid & pulsing Ikeda data columns */
+        for (i = 0; i < 24; i++) {
+            int32_t gx = 12 + i * 9;
+            float p = 0.5f + 0.5f * sn(t * 0.6f + (float)i * 0.17f);
+            int32_t bh = 8 + (int32_t)((18.0f + 28.0f * L.out) * p);
+            uint16_t bc = (i == (scan_x / 10)) ? C_LAMP : (i & 3) == 0 ? C_ICE : C_STEEL;
+            cv_rect(gx, 198 - bh - oy, 4, bh, bc);
+            if ((i & 1) == 0)
+                cv_rect(gx + 1, 24 - oy, 2, 10 + (int32_t)(12.0f * p), C_STEEL);
+        }
+        /* Top & bottom crisp architectural rails */
+        hline(ML, MR, 68, C_STEEL);
+        hline(ML, MR, 152, C_STEEL);
+        cv_rect(ML, 68 - oy, 32, 2, C_LAMP);
+        cv_rect(MR - 32, 151 - oy, 32, 2, C_ICE);
+        /* Sharp NOCTIS bitmap logo with animated cyan/amber scan beam */
+        {
+            int32_t y0 = oy - ly0 > 0 ? oy - ly0 : 0;
+            int32_t y1 = oy + (int32_t)cv_h - ly0 < (int32_t)LOGO_H ? oy + (int32_t)cv_h - ly0 : (int32_t)LOGO_H;
+            for (y = y0; y < y1; y++) {
+                for (x = 0; x < (int32_t)LOGO_W; x++) {
+                    uint32_t pxv = logo_px(x, (uint32_t)y);
+                    if (pxv) {
+                        int32_t sx = LOGO_X + x;
+                        int32_t dist = sx - scan_x;
+                        uint16_t lc = (dist > -10 && dist < 10) ? C_ICE : (dist >= 10 && dist < 20) ? C_LAMP : C_WHITE;
+                        bl(sx, ly0 + y, lc, (int32_t)(pxv * 32u / 15u));
+                    }
+                }
+            }
+        }
+        /* Crisp NOCTIS typography */
+        text_c(120, 44, &FONT_S, APP_SITE, C_LAMP, 2);
+        text_c(120, 160, &FONT_XS, APP_TAGLINE, C_ICE, 1);
+        text_c(120, 214, &FONT_S, APP_AUTHOR, C_WHITE, 1);
+        {
             char v[16] = {0};
             if (APP_VERSION[0] >= '0' && APP_VERSION[0] <= '9')
                 text_cat(v, "v");
             text_cat(v, APP_VERSION);
             text_r(MR, 10, &FONT_XS, v, C_MIST, 1);
         }
-        band_lcd((uint32_t)oy);          /* (a viewer mirroring: in turning slices, as the pages' bands) */
+        band_lcd((uint32_t)oy);
     }
 }
 
@@ -4626,6 +6133,12 @@ static void logo_scene(float t, int still)
 void app_splash(void)
 {
     uint32_t i;
+    {                                    /* noctis-bt: lo stile si legge subito, per la schermata d'accensione */
+        static settings_t tmp;
+        if (plat_store_load(OBJ_SETTINGS, &tmp, sizeof tmp) == (int)sizeof tmp && tmp.magic == SET_MAGIC)
+            look.style = (uint8_t)((tmp.anim >> 5 & 3u) % LOOK_NSTYLE);
+        ui_pal_apply();
+    }
     for (i = 0; i < 240u; i++) {
         float e = smooth01((float)((int32_t)i - ML) / 40.0f) * smooth01((float)(MR - (int32_t)i) / 40.0f);
         ui.edge[i] = (int32_t)(e * 256.0f);
@@ -5014,7 +6527,7 @@ static void round_box(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 #endif
 static void tgt_boxes(uint32_t first)
 {
-    static const uint16_t HC[] = TGT_HC;
+    const uint16_t HC[] = TGT_HC;
     uint32_t c, r;
     for (c = 0; c < 2u; c++) {
         int32_t top = -1, last = -1;
@@ -5037,7 +6550,12 @@ static void grid_screen(void)
 {
     int tg = PD[ng.p].fmt == F_LTGT;     /* (an LFO's TARGET: its pages by section, TGT_SLOTS) */
     uint32_t p = ng.p, n = list_n(p), page = tg ? tgt_page(ng.v) : ng.v / NG_PER;
-    uint32_t pages = tg ? NG_TPAGES : (n + NG_PER - 1u) / NG_PER, i, first = page * NG_PER, at_t = 0;
+    uint32_t per = tg ? NG_PER : 8u;     /* noctis-bt: i preset in una colonna da otto, a 16 px grassetto */
+    uint32_t pages, i, first, at_t = 0;
+    if (!tg)
+        page = ng.v / per;
+    pages = tg ? NG_TPAGES : (n + per - 1u) / per;
+    first = page * per;
     int none = p == P_DR_PRESET || p == P_EQ_PRESET || PD[p].fmt == F_LTGT;   /* (its first: no choice, not counted) */
     uint16_t c = track_col(), fc = ng.pick ? C_LAMP : C_ICE;
     char t[24], at[12];
@@ -5078,14 +6596,15 @@ static void grid_screen(void)
             for (i = 0, at_t = 0; i < first; i++)
                 at_t += TGT_SLOTS[i] >= 0;
         }
-        for (i = 0; i < NG_PER && (tg || first + i < n); i++) {
-            int32_t cx = 8 + (int32_t)(i / NG_ROWS) * 114, cy = 37 + (int32_t)(i % NG_ROWS) * 19, w = 110, on;
+        for (i = 0; i < per && (tg || first + i < n); i++) {
+            int32_t cx = tg ? 8 + (int32_t)(i / NG_ROWS) * 114 : 8, cy = tg ? 37 + (int32_t)(i % NG_ROWS) * 19 : 37 + (int32_t)i * 24;
+            int32_t w = tg ? 110 : 224, on;
             int32_t sl = tg ? TGT_SLOTS[first + i] : 0;
             uint16_t col;
             if (sl == TH_NONE)
                 continue;
             if (sl < TH_NONE) {          /* a section's name, in its colour */
-                static const uint16_t HC[] = TGT_HC;
+                const uint16_t HC[] = TGT_HC;
                 text_t(cx + 6, cy + 2, &FONT_XS, tgt_head((uint32_t)(-sl - 2)), HC[-sl - 2], 2);
                 continue;
             }
@@ -5103,13 +6622,14 @@ static void grid_screen(void)
             col = tg ? tgt_col((uint32_t)sl) : first + i > PD[p].max ? C_FOG : C_MIST;
             at_t++;
             if (on) {
-                cv_rect(cx, cy - oy, w, 17, mix565(C_BG, fc, 7));
+                int32_t hh = tg ? 17 : 22;
+                cv_rect(cx, cy - oy, w, hh, mix565(C_BG, fc, 7));
                 hline(cx, cx + w - 1, cy, fc);
-                hline(cx, cx + w - 1, cy + 16, fc);
-                cv_rect(cx, cy - oy, 1, 17, fc);
-                cv_rect(cx + w - 1, cy - oy, 1, 17, fc);
+                hline(cx, cx + w - 1, cy + hh - 1, fc);
+                cv_rect(cx, cy - oy, 1, hh, fc);
+                cv_rect(cx + w - 1, cy - oy, 1, hh, fc);
             }
-            fit_text(cx + (tg ? 4 : 6), cy + 1, w - 10, t, on ? C_WHITE : col, 0, 0);
+            fit_text(cx + (tg ? 4 : 8), cy + (tg ? 1 : 3), w - 14, t, on ? C_WHITE : col, tg ? 0 : 1, 0);
         }
         if (pages > 1u) {
             x = 120 - (int32_t)pages * 9;
@@ -5127,8 +6647,7 @@ static void grid_screen(void)
  * FRASIL's next colour (and, now and then, a corner). Its letters in the logo's two tones, the lower half paler and a
  * little toward the sea, at 3/4 of their light (a dark room). A step draws its old box and its new one together, one
  * small canvas (~2.5 k pixels: the river's band is 35 k, twenty times a second); the first, the screen black */
-static const uint16_t SAVER_COL[] = {C_FOG, C_ICE, C_LAMP, C_GLOB, C_SEA};
-#define SAVER_NCOL (sizeof SAVER_COL / sizeof SAVER_COL[0])
+#define SAVER_NCOL 5u
 
 static uint32_t saver_px(uint32_t x, uint32_t y)   /* the small logo's intensity, 0..15 */
 {
@@ -5142,6 +6661,7 @@ static void saver_draw(int32_t ox, int32_t oy0)   /* the logo where it is now, i
     int32_t ax = saver.x - x0, ay = saver.y - y0;
     uint32_t w = SAVER_W + (uint32_t)(ox > saver.x ? ox - saver.x : saver.x - ox);
     uint32_t h = SAVER_H + (uint32_t)(oy0 > saver.y ? oy0 - saver.y : saver.y - oy0), x, y;
+    const uint16_t SAVER_COL[SAVER_NCOL] = {C_FOG, C_ICE, C_LAMP, C_GLOB, C_SEA};   /* (noctis-bt: i colori dello stile) */
     uint16_t top = SAVER_COL[saver.col % SAVER_NCOL], low = mix565(top, C_SEA, 10);
     cv_begin(w, h, C_BLACK);
     for (y = 0; y < SAVER_H; y++)
@@ -5334,12 +6854,13 @@ static void party_crystal(int32_t X, int32_t Y, int32_t r, uint32_t ang, uint16_
 static void party_run(int32_t x0, int32_t y0, int32_t w, int32_t h)
 {
     uint32_t i;
+    const uint16_t SAVER_COL[SAVER_NCOL] = {C_FOG, C_ICE, C_LAMP, C_GLOB, C_SEA};   /* (noctis-bt: i colori dello stile) */
     int32_t x, y;
     party.x0 = x0;
     oy = y0;
     cv_begin((uint32_t)w, (uint32_t)h, C_BLACK);
     if (saver.x < x0 + w && saver.x + (int32_t)SAVER_W > x0 && saver.y < y0 + h && saver.y + (int32_t)SAVER_H > y0) {
-        uint16_t top = SAVER_COL[saver.col % SAVER_NCOL], low = mix565(top, C_SEA, 10);
+    uint16_t top = SAVER_COL[saver.col % SAVER_NCOL], low = mix565(top, C_SEA, 10);
         int32_t xa = x0 > saver.x ? x0 : saver.x, xb = x0 + w < saver.x + (int32_t)SAVER_W ? x0 + w : saver.x + (int32_t)SAVER_W;
         int32_t ya = y0 > saver.y ? y0 : saver.y, yb = y0 + h < saver.y + (int32_t)SAVER_H ? y0 + h : saver.y + (int32_t)SAVER_H;
         for (y = ya; y < yb; y++)
@@ -5539,6 +7060,11 @@ static uint32_t sig_add(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 
 static void ui_frame(void)
 {
+    if (ui_pal_style != look.style % 3u) {   /* noctis-bt: lo stile è cambiato: altri colori, tutto da ridisegnare */
+        ui_pal_apply();
+        ui.sig1 = ui.sig3 = 0xFFFFFFFFu;
+        ui.mid = 0xFFFFFFFFu;
+    }
     uint32_t now = plat_ms(), s1 = 2166136261u, s3 = 2166136261u, i;
     int ov = overlay_on();
 #if APP_CPU_LINE
@@ -5559,7 +7085,7 @@ static void ui_frame(void)
     }
     {                                    /* (the battery moved: NAME IT's and the grid's headers drawn again) */
         static uint32_t batt_was;
-        uint32_t bn = (uint32_t)(batt.pct + 1) | (uint32_t)batt.zone << 8;
+        uint32_t bn = (uint32_t)(nbatt.pct + 1) | (uint32_t)nbatt.zone << 8;
         if (bn != batt_was) {
             batt_was = bn;
             nm.drawn = 0;
@@ -5604,7 +7130,7 @@ static void ui_frame(void)
         uint32_t hs = fm.help_page | (uint32_t)st.bass << 4 | (uint32_t)st.glint << 5 |
                       (uint32_t)(st.bass ? barp.latch : arp.latch) << 6 |
                       (uint32_t)rec_any() << 7 | (uint32_t)fm.page << 8 |
-                      (uint32_t)st.v[P_FREEZE] << 16 | (uint32_t)(batt.pct + 1) << 20 | (uint32_t)batt.zone << 28;
+                      (uint32_t)st.v[P_FREEZE] << 16 | (uint32_t)(nbatt.pct + 1) << 20 | (uint32_t)nbatt.zone << 28;
         if (!ui.was_map || hs != ui.help_sig)
             help_screen();
         ui.help_sig = hs;
@@ -5650,6 +7176,23 @@ static void ui_frame(void)
                                                                               * SEQ: card #169; NOTES OUT, #201) */
     for (i = 0; i < NMD; i++)
         s3 = sig_add(s3, md[i]);
+#if FRS_LSEQ
+    {                                    /* noctis-bt 3.7: the LEAD's sequence, its knobs, steps and playhead; REC MODE */
+        mdin_t *was = mdi;
+        mdi = MD_LEADI;
+        s3 = sig_add(s3, (uint32_t)md[MD_REC] | (uint32_t)(msq.at && now - msq.at < TOUCH_MS) << 2 | (uint32_t)msq.at_i << 3 |
+                             (uint32_t)recmode << 8 | (uint32_t)(look.at && now - look.at < TOUCH_MS) << 9 |
+                             (uint32_t)sq_arp << 10 | (uint32_t)sq_arpx << 11 | (uint32_t)(sarp.sounding + 1) << 14);
+        for (i = 0; i < NMD; i++)
+            s3 = sig_add(s3, md[i]);
+        if (PAGES[fm.page].track == 3u) {
+            for (i = 0; i < SC_SEQ; i++)
+                s3 = sig_add(s3, mseq[i]);
+            s3 = sig_add(s3, (uint32_t)(msq.pos + 1) | (uint32_t)(msq.sounding + 1) << 8);
+        }
+        mdi = was;
+    }
+#endif
     if (PAGES[fm.page].track == T_MIDI) {   /* (their strips: the steps, the playhead, the arpeggio) */
         for (i = 0; i < SC_SEQ; i++)
             s3 = sig_add(s3, mseq[i]);
@@ -5666,13 +7209,14 @@ static void ui_frame(void)
         s3 = sig_add(s3, h);
     }
 #endif
-    s1 = sig_add(s1, (uint32_t)(batt.pct + 1) | (uint32_t)batt.zone << 8);   /* (the battery) */
+    s1 = sig_add(s1, (uint32_t)(nbatt.pct + 1) | (uint32_t)nbatt.zone << 8);   /* (the battery) */
     s1 = sig_add(s1, st.v[P_BQ_ON] | (uint32_t)st.v[P_BQ_REC] << 2 | (uint32_t)barp.latch << 4 | (uint32_t)st.v[P_DQ_REC] << 5 |
                          (uint32_t)st.v[P_DQ_ON] << 7 | (uint32_t)cnt.run << 8 | (uint32_t)cnt.beat << 9 |
                          (uint32_t)sv.load << 12);
     s1 = sig_add(s1, (uint32_t)(play_holding() * 32.0f) |
                          (mo.on && !mo.anc ? (now - mo.t0) * 64u / (mo.dur ? mo.dur : 1u) : 0u) << 8);
     s1 = sig_add(s1, (uint32_t)(fm.octave + 8) | (uint32_t)chord_tag() << 8);   /* (CHORD . the track) */
+    s1 = sig_add(s1, (uint32_t)ik_ui.sel | (uint32_t)ik_ui.rec << 2);
     s1 = sig_add(s1, (uint32_t)oct_big());
     s1 = sig_add(s1, say.msg_until);
     s1 = sig_add(s1, st.v[P_ROOT] | st.v[P_SCALE] << 4 | (uint32_t)st.v[P_CHORD] << 8);
@@ -5682,6 +7226,7 @@ static void ui_frame(void)
                              (scn.used >> fm.scene & 1u) << 8);
     if (fm.page == PG_GLOBAL)
         s1 = sig_add(s1, cpu_load() << 8 | ui.fps);
+    s3 = sig_add(s3, night_sig());       /* noctis-bt: lo stile NIGHT, la vista, i comandi speciali */
     /* the footer: the page, the overlay, the values */
     s3 = sig_add(s3, fm.page | (uint32_t)ov << 8 | (uint32_t)st.dirty << 9 | (uint32_t)fm.pick << 10 |
                          (uint32_t)sv.load << 15 | (uint32_t)sv.what << 16 | (uint32_t)sv.into << (18 + FRS_LEAD));
@@ -5707,6 +7252,14 @@ static void ui_frame(void)
             s3 = sig_add(s3, st.v[P_L1_AMT1 + tgt_slot(p)] |
                                  (uint32_t)(now < say.msg_until && say.amt == tgt_slot(p) + 1u) << 8);
     }
+    s3 = sig_add(s3, (uint32_t)ik_ui.sel | (uint32_t)ik_ui.voice << 2 | (uint32_t)ik_ui.step << 6 |
+                         (uint32_t)ik_ui.act << 12 | (uint32_t)ik_ui.rec << 15 | (uint32_t)ik_ui.leds_mode << 18 |
+                         (uint32_t)ik_ui.scale_lvl << 20 | (uint32_t)ik_ui.note_lvl << 22 | (uint32_t)ik_ui.drum_lvl << 24 |
+                         (uint32_t)((noctis_ikeda()->rows[ik_ui.voice] >> (uint32_t)(ik_ui.step * 2u)) & 3u) << 26 |
+                         (uint32_t)(ik_ui.at && now - ik_ui.at < TOUCH_MS) << 28);
+    s3 = sig_add(s3, (uint32_t)(uint8_t)(noctis_ikeda()->v_tune[ik_ui.voice] + 12) |
+                         (uint32_t)noctis_ikeda()->v_decay[ik_ui.voice] << 8 |
+                         (uint32_t)noctis_ikeda()->mute_mask << 16);
     s3 = sig_add(s3, st.v[P_KB] | (uint32_t)st.v[track_preset()] << 8 | (uint32_t)st.v[track_algo()] << 16 |
                          (uint32_t)st.v[P_SQ_TYPE] << 24 | (uint32_t)st.v[P_BQ_ON] << 26 | (uint32_t)st.v[P_DQ_ON] << 28);   /* (the three
                                                                                   * hands; ARP's and SEQ's ON, OFF) */

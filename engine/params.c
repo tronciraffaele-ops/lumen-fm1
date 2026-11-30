@@ -19,6 +19,7 @@ enum { F_PCT, F_ATT, F_REL, F_DECAY, F_PREDELAY, F_HZ, F_TAU, F_PERIOD, F_INTERV
        , F_LWAVE, F_LCUT, F_LOCT, F_LPRESET, F_LMODE   /* LEAD's (card #144) */
 #endif
        , F_MEDIA                         /* LOFI TAPE's MEDIA (card #99) */
+       , F_INT, F_IKKIT, F_IKPAT, F_IKRAFF, F_SCCHAIN, F_SCBARS
 };
 
 typedef struct {
@@ -31,10 +32,11 @@ typedef struct {
                                           * and DEPTH last, card #199) */
 #define LFO_T_XM 84u                     /* (LFO 1's RATE, the first of the LFOs' six: LFO_TGT) */
 #define NDRONE 33u                       /* the settings a drone preset sets (DRONE_P, below) */
-#define NDPRESET 36u
+#define NDPRESET 50u
+#define NGPRESET 36u
 #define NPULSE 7u                        /* PULSE's choices: OFF, then its divisions (PULSE_TICKS, below) */
 #if FRS_LEAD
-#define NLPRESET 20u                     /* LEAD's presets (LEAD_PRESET, below) */
+#define NLPRESET 33u                     /* LEAD's presets (LEAD_PRESET, below) + NOCTIS Ikeda, Raw, Utopia & Blaze presets */
 #define LP_MOSS 0u                       /* MOSS, the first LEAD's sound, LEAD's at every start */
 #define LP_CUSTOM NLPRESET               /* CUSTOM, PRESET's last choice (admin #873, #875): no preset's sound, the
                                           * settings as they are; a number past the presets read so (lead_in) */
@@ -74,10 +76,10 @@ static const pdesc_t PD[NPARAM] = {
     [P_TIMBRE] = {"TIMBRE", 127, 64, F_PCT},
     [P_ESPACE] = {"SPACE", 127, 57, F_PCT},
     [P_ROOT] = {"ROOT", 11, 2, F_ROOT},
-    [P_SCALE] = {"SCALE", 11, 0, F_SCALE},
+    [P_SCALE] = {"SCALE", 14, 0, F_SCALE},
     [P_CHORD] = {"CHORD", 14, 0, F_CHORD},
-    [P_VOICING] = {"VOICING", 2, 0, F_VOICING},
-    [P_GL_PRESET] = {"PRESET", 22, 8, F_GPRESET},
+    [P_VOICING] = {"VOICING", 5, 0, F_VOICING},     /* (noctis-bt 3.7: INV 1, INV 2, DROP past WIDE) */
+    [P_GL_PRESET] = {"PRESET", NGPRESET - 1u, 8, F_GPRESET},
     [P_GL_RATIO] = {"RATIO", 12, 6, F_RATIO},
     [P_GL_BRIGHT] = {"BRIGHT", 127, 70, F_PCT},
     [P_GL_DECAY] = {"DECAY", 127, 70, F_GDECAY},
@@ -111,14 +113,14 @@ static const pdesc_t PD[NPARAM] = {
     [P_PUMP_RATE] = {"RATE", 6, 0, F_PUMP},
     [P_PUMP_DRONE] = {"DRONE", 127, 90, F_PCT},
     [P_PUMP_BASS] = {"BASS", 127, 60, F_PCT},
-    [P_PUMP_GLINT] = {"GLINT", 127, 40, F_PCT},
+    [P_PUMP_GLINT] = {"AURA", 127, 40, F_PCT},
     [P_MS_THRESH] = {"THRESHOLD", 40, 28, F_THRESH},   /* -40 .. 0 dB */
     [P_MS_RATIO] = {"RATIO", 7, 0, F_CRATIO},
     [P_MS_RELEASE] = {"RELEASE", 127, 62, F_CREL},
     [P_MS_GAIN] = {"GAIN", 18, 0, F_DBGAIN},           /* 0 .. +18 dB */
     [P_MX_DRONE] = {"DRONE", 127, 100, F_LEVEL},       /* 100: as it is (unity), up to 127 */
     [P_MX_BASS] = {"BASS", 127, 100, F_LEVEL},
-    [P_MX_GLINT] = {"GLINT", 127, 100, F_LEVEL},
+    [P_MX_GLINT] = {"AURA", 127, 100, F_LEVEL},
     [P_MX_CLOUD] = {"CLOUD", 127, 100, F_LEVEL},
     [P_SH_TONE] = {"BRIGHT", 127, 57, F_PCT},          /* the shimmer: ~2.1 kHz by default, softer than it was */
     [P_PUMP_REL] = {"RELEASE", 127, 127, F_PCT},       /* 10 .. 100 % of the period (100: as it was) */
@@ -330,6 +332,18 @@ static const pdesc_t PD[NPARAM] = {
     [P_CH_BASS] = {"BASS CH", 17, 3, F_TRKCH},
     [P_TEMPO] = {"TEMPO", 210, 60, F_BPM},   /* 30 .. 240 BPM */
     [P_FREEZE] = {"FREEZE", 1, 0, F_ONOFF},
+    /* NOCTIS: 32-step Multi-Kit Procedural Drum Engine & Scene Chain (Song Mode) */
+    [P_IK_ON] = {"DRUM", 1, 0, F_ONOFF},
+    [P_IK_KIT] = {"KIT", 9, 0, F_IKKIT},
+    [P_IK_PAT] = {"PATTERN", 84, 0, F_IKPAT},
+    [P_IK_LVL] = {"LEVEL", 127, 72, F_PCT},
+    [P_IK_REV] = {"REVERB", 127, 26, F_PCT},
+    [P_IK_PROB] = {"PROB", 100, 92, F_INT},
+    [P_IK_CAOS] = {"CAOS", 100, 10, F_INT},
+    [P_IK_EVOL] = {"EVOLVI", 100, 15, F_INT},
+    [P_IK_RAFF] = {"RAFFICA", 7, 0, F_IKRAFF},
+    [P_SC_CHAIN] = {"CHAIN", 4, 0, F_SCCHAIN},
+    [P_SC_BARS] = {"BARS", 3, 1, F_SCBARS},
 };
 
 static const float INTERVALS[5] = {12.0f, 7.0f, 5.0f, 19.0f, -12.0f};
@@ -554,20 +568,17 @@ static const factory_t FACTORY[] = {
                    {200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200}, 0}   /* playing nothing, at 90 BPM; the
                                                                                       * drone's sequence off, empty; the
                                                                                       * tape as it was, the LFOs whole */
-static const scene_t NEW_SHARD = S("NEW SHARD", 84, 50, 44, 40, 50, 46, 60, 20, 0, 60, 0, 100, 96, 90, 76, 30, 64, 36,
+static const scene_t NEW_SHARD = S("NEW SCENE", 84, 50, 44, 40, 50, 46, 60, 20, 0, 60, 0, 100, 96, 90, 76, 30, 64, 36,
                                    30, 38, 98, 82, 60, 0, 100, 85, 20, 0, 56, 127, 50, 64, 66,
                                    9, 2, 3, 1, 8);
 /* ... and its settings past the factory scenes' (the rest at their defaults): BODY at half (the drone thinner, the
- * SUB under it), the breath's noise darker; GLINT dim (BRIGHT a quarter); the bass a SUB, soft, slow to come. The
- * three LFOs on, slow sines (23 S, 37 S, 16 S: never in step), a little deep, each on two settings (TARGET's values:
- * LFO_TGT, below): LFO 1 the drone's breath, TIMBRE and BREATH; LFO 2 its distance, SPACE and SPREAD; LFO 3 the
- * other two tracks' tone, GLINT's BRIGHT and the bass's FILTER */
+ * SUB under it), the breath's noise darker; GLINT dim (BRIGHT a quarter); the bass a SUB, soft, slow to come.
+ * noctis-bt 3.9: NEW SCENE (FRASIL's NEW SHARD) with the LFOs off: the bass and AURA steady, the drone moving of
+ * its own alone (FRASIL had its three on: TIMBRE and BREATH, SPACE and SPREAD, GLINT's BRIGHT and the bass's FILTER) */
 static const uint8_t NEW_SHARD_P[][2] = {
     {P_DR_FULL, 64}, {P_BR_TONE, 50}, {P_GL_BRIGHT, 32},
     {P_BS_MODEL, 5}, {P_BS_DRIVE, 16}, {P_BS_FILTER, 34}, {P_BS_RESO, 10}, {P_BS_ATTACK, 96}, {P_BS_RELEASE, 88},
-    {P_L1_RATE, 18}, {P_L1_DEPTH, 14}, {P_L1_T1, 1}, {P_L1_T2, 7},       /* TIMBRE, BREATH */
-    {P_L2_RATE, 14}, {P_L2_DEPTH, 12}, {P_L2_T1, 2}, {P_L2_T2, 24},      /* SPACE, SPREAD */
-    {P_L3_RATE, 21}, {P_L3_DEPTH, 16}, {P_L3_T1, 26}, {P_L3_T2, 31},     /* GL BRIGHT, BS FILTER */
+    {P_L1_RATE, 18}, {P_L2_RATE, 14}, {P_L3_RATE, 21},   /* (their paces kept, DEPTH 0: off till turned up) */
     {P_SQ_TYPE, 1},                      /* GLINT's SEQ on ARP (app.c SQT_ARP): its keys arpeggiated, latched */
 };
 #undef S
@@ -576,11 +587,12 @@ static const uint8_t NEW_SHARD_P[][2] = {
                                           * scene byte (app.c settings_t) */
 
 /* GLINT's presets: PRESET loads one into the parameters after it, which then shape it */
-#define NGPRESET 23u
 static const char *const GLINT_NAME[NGPRESET] = {"ICE", "BELL", "BLIP", "GLASS", "CHIME", "DROP", "FROST", "CELESTA",
                                                  "SINE", "KALIMBA", "MARIMBA", "MUSIC BOX", "VIBES", "HARP", "PIPE",
                                                  "BOWED", "WARM LEAD", "BRASS", "SQUARE", "SUB LEAD", "STRINGS", "REED",
-                                                 "PIANO"};
+                                                 "PIANO", "PULSE PING", "PULSE ULTRA", "GLITCH CLK", "PULSE CODE",
+                                                 "CLANG FM", "SHARD GRIT", "RUST BELL", "MUTANT MLT", "CIRCUIT BND",
+                                                 "FLARE KEYS", "FLARE PLK", "MUTANT BMB", "MUTANT GLS"};
 static const uint8_t GLINT_PRESET[NGPRESET][10] = {
     /* RATIO BRIGHT DECAY LEVEL OCTAVE SPACE RELEASE ATTACK PING SUSTAIN (RELEASE as DECAY let each go before it:
      * glint_release_of) */
@@ -610,6 +622,19 @@ static const uint8_t GLINT_PRESET[NGPRESET][10] = {
     {5, 45, 95, 85, 1, 55, 87, 15, 40, 100},    /* REED: nasal (no third harmonic) */
     {1, 40, 95, 92, 1, 75, 87, 0, 0, 0},        /* PIANO: lofi, an old upright's: a long dark ring, no PING (the user's,
                                                  * 2.5) */
+    {1, 0, 14, 105, 1, 20, 14, 0, 0, 0},        /* IKEDA PING: razor-short pure sine impulse */
+    {12, 32, 18, 95, 2, 35, 16, 0, 18, 0},      /* IKEDA ULTRA: ultra-high crystal test-pattern tone */
+    {9, 98, 8, 105, 2, 15, 8, 0, 127, 0},       /* IKEDA CLICK: surgical FM micro-click */
+    {1, 0, 95, 100, 1, 12, 10, 0, 0, 127},      /* IKEDA CODE: pure sustained sine signal */
+    {11, 86, 65, 86, 1, 55, 65, 0, 110, 0},     /* CLANG FM: crisp inharmonic industrial pipe */
+    {5, 92, 80, 88, 1, 35, 70, 0, 105, 75},     /* SHARD GRIT: punchy harmonically dense FM */
+    {10, 84, 105, 84, 1, 90, 100, 0, 95, 0},    /* RUST BELL: dark metallic industrial bell */
+    {7, 78, 34, 92, 0, 65, 45, 0, 120, 0},      /* UTOPIA MLT: eerie detuned woody/metallic mallet */
+    {9, 96, 26, 86, 2, 30, 24, 0, 118, 0},      /* CIRCUIT BND: sharp bright FM glitch pluck */
+    {1, 42, 85, 92, 1, 78, 82, 4, 28, 70},      /* BLAZE KEYS: warm emotional Rhodes/house chord keys */
+    {1, 52, 42, 94, 1, 68, 52, 0, 82, 0},       /* BLAZE PLK: silky melodic deep-house arp pluck */
+    {7, 56, 28, 95, 0, 72, 44, 0, 118, 0},      /* UTOPIA BMB: hollow organic bamboo marimba */
+    {8, 46, 92, 84, 2, 95, 88, 0, 78, 0},       /* UTOPIA GLS: fragile eerie glass music-box chime */
 };
 /* the drone's presets (PRESETS turns them): each sets the NDRONE settings in DRONE_P, the three layers (their
  * levels, their pages and their second pages, CHOIR III's SOFT) and the drone's own (DRONE TONE but FULLNESS,
@@ -620,7 +645,7 @@ static const uint8_t DRONE_P[NDRONE] = {P_CHOEUR, P_PARTIELS, P_SOUFFLE, P_CHALE
                                         P_MOUVEMENT, P_VITESSE, P_MAREE, P_PERIODE, P_TIMBRE, P_ESPACE, P_CH_SHAPE,
                                         P_CH_INTERVAL, P_CH_RESO, P_CH_TYPE, P_PA_EVOLVE, P_PA_BEAT, P_PA_FORMANT,
                                         P_PA_PEAK, P_BR_GRAIN, P_BR_PITCH, P_BR_TONE, P_BR_AIR, P_CH_SOFT};
-static const char *const DRONE_NAME[NDPRESET + 1u] = {"CUSTOM", "MIST", "CATHEDRAL", "GLACIER", "ABYSS", "AURORA", "EMBER", "TIDE", "DUST", "WIND", "ORGAN", "HOLLOW", "VOWEL", "SHIMMER", "CHANTER", "ENSEMBLE", "BELLS", "NOCTURNE", "HAZE", "PULSE", "RIME", "DEEP", "SPECTRAL", "RUST", "STILL", "VELVET", "CHROME", "SWARM", "FOGHORN", "SOLAR", "CAVE", "GLASS HARP", "MONK", "STATIC", "LULLABY", "STORM", "PRISM"};
+static const char *const DRONE_NAME[NDPRESET + 1u] = {"CUSTOM", "MIST", "CATHEDRAL", "GLACIER", "ABYSS", "AURORA", "EMBER", "TIDE", "DUST", "WIND", "ORGAN", "HOLLOW", "VOWEL", "SHIMMER", "CHANTER", "ENSEMBLE", "BELLS", "NOCTURNE", "HAZE", "PULSE", "RIME", "DEEP", "SPECTRAL", "RUST", "STILL", "VELVET", "CHROME", "SWARM", "FOGHORN", "SOLAR", "CAVE", "GLASS HARP", "MONK", "STATIC", "LULLABY", "STORM", "PRISM", "PULSE SINE", "PULSE SUB", "PULSE PHASE", "GLITCH DATA", "RAW SAW", "NOISE WALL", "IRON CLANG", "ACID STATIC", "RUST CHOIR", "MUTANT HUM", "FLARE PAD", "FLARE VOX", "MUTANT LAB", "RUNAWAY PAD"};
 static const uint8_t DRONE_PRESET[NDPRESET][NDRONE] = {
     /* CHO PAR SOU WAR DET FIL TIL ODD STR BRES COL SPR ATT REL MOT RAT TID PER TIM SPA SHP INT CRES TYP EVO BEAT
      * FORM PEAK GRN PIT TONE AIR SOFT (SOFT 0 in each: as they were made, before it) */
@@ -631,7 +656,7 @@ static const uint8_t DRONE_PRESET[NDPRESET][NDRONE] = {
     {60, 105, 40, 15, 45, 65, 40, 15, 10, 85, 60, 115, 90, 105, 55, 45, 45, 50, 75, 95, 0, 0, 0, 0, 70, 25, 90, 35, 0, 2, 75, 10, 0},  /* AURORA: the spectrum wandering, a light formant */
     {100, 55, 20, 80, 40, 40, 70, 60, 0, 50, 30, 80, 70, 80, 35, 40, 20, 40, 55, 50, 64, 0, 50, 0, 10, 0, 70, 0, 0, 1, 50, 0, 0},  /* EMBER: a warm square choir, glowing low */
     {80, 80, 45, 25, 60, 45, 55, 30, 10, 75, 40, 100, 95, 100, 70, 30, 110, 60, 60, 70, 0, 0, 30, 0, 30, 0, 85, 0, 0, 1, 64, 0, 0},  /* TIDE: a deep tide on the timbre */
-    {25, 40, 85, 20, 40, 50, 60, 30, 20, 100, 60, 120, 60, 90, 50, 50, 30, 40, 60, 75, 0, 0, 0, 0, 30, 0, 85, 0, 90, 2, 85, 40, 0},  /* DUST: grains ringing in resonators, crackle */
+    {25, 40, 80, 20, 40, 50, 60, 30, 10, 70, 60, 100, 60, 90, 50, 50, 30, 40, 60, 75, 0, 0, 0, 0, 30, 0, 85, 0, 45, 2, 75, 40, 0},  /* DUST: grains ringing in resonators, crackle */
     {0, 20, 85, 0, 40, 50, 60, 30, 0, 20, 30, 127, 80, 95, 90, 80, 50, 70, 64, 80, 0, 0, 0, 0, 0, 0, 85, 0, 0, 1, 75, 50, 0},  /* WIND: air: breath alone, moving */
     {40, 115, 10, 30, 10, 50, 45, 0, 0, 60, 0, 60, 40, 60, 15, 40, 10, 40, 64, 50, 0, 2, 0, 0, 0, 0, 85, 0, 0, 1, 64, 0, 0},  /* ORGAN: steady pipes, a fifth over, still */
     {105, 80, 25, 20, 35, 50, 50, 110, 0, 70, 64, 90, 80, 90, 40, 45, 25, 40, 60, 65, 64, 0, 40, 1, 15, 0, 85, 0, 0, 1, 60, 0, 0},  /* HOLLOW: odd harmonics, a band-passed square */
@@ -646,7 +671,7 @@ static const uint8_t DRONE_PRESET[NDPRESET][NDRONE] = {
     {30, 110, 70, 0, 20, 80, 20, 40, 30, 120, 100, 110, 70, 100, 35, 60, 20, 40, 90, 90, 0, 3, 0, 2, 30, 20, 110, 40, 40, 4, 100, 15, 0},  /* RIME: thin ice, two octaves up, glittering */
     {100, 100, 0, 40, 25, 25, 100, 20, 0, 50, 0, 60, 90, 95, 25, 30, 20, 30, 40, 45, 0, 1, 10, 0, 0, 0, 40, 0, 0, 0, 30, 0, 0},  /* DEEP: weight: the fundamental, an octave under */
     {20, 120, 15, 5, 20, 50, 20, 10, 0, 70, 0, 90, 90, 100, 50, 40, 80, 50, 64, 80, 0, 0, 0, 0, 50, 10, 85, 127, 0, 1, 64, 0, 0},  /* SPECTRAL: one overtone alone, singing */
-    {80, 50, 40, 100, 50, 45, 65, 60, 20, 80, 40, 80, 60, 80, 40, 55, 25, 40, 55, 55, 70, 0, 80, 1, 20, 15, 75, 0, 60, 1, 45, 20, 0},  /* RUST: gritty: driven, grains, a resonant band */
+    {70, 45, 50, 40, 45, 40, 60, 50, 10, 70, 40, 90, 60, 80, 40, 50, 25, 40, 55, 55, 0, 0, 0, 0, 20, 10, 75, 0, 40, 1, 45, 20, 0},  /* RUST: gritty: driven, grains, a resonant band */
     {0, 125, 0, 0, 0, 50, 127, 0, 0, 50, 0, 60, 100, 100, 5, 20, 0, 40, 50, 70, 0, 0, 0, 0, 0, 0, 85, 0, 0, 1, 64, 0, 0},  /* STILL: almost a sine, unmoving */
     {95, 45, 10, 15, 35, 40, 85, 20, 0, 50, 0, 100, 105, 110, 35, 30, 20, 45, 52, 70, 0, 0, 10, 0, 0, 0, 85, 0, 0, 1, 50, 0, 120},  /* VELVET: plush: rounded voices, nothing sharp */
     {35, 115, 15, 35, 15, 75, 15, 120, 45, 90, 80, 85, 60, 90, 35, 55, 15, 40, 85, 60, 64, 3, 85, 2, 20, 35, 110, 70, 0, 3, 95, 0, 0},  /* CHROME: metal: odd stretched partials over a resonant high square */
@@ -656,10 +681,24 @@ static const uint8_t DRONE_PRESET[NDPRESET][NDRONE] = {
     {55, 40, 95, 30, 30, 18, 110, 30, 0, 100, 60, 70, 110, 120, 30, 20, 45, 60, 30, 100, 0, 1, 50, 0, 10, 0, 40, 0, 50, 0, 18, 5, 60},  /* CAVE: deep breath, an octave under, far away */
     {10, 120, 20, 0, 12, 60, 30, 10, 25, 100, 90, 110, 50, 120, 25, 30, 15, 55, 90, 95, 0, 3, 0, 0, 45, 40, 120, 110, 0, 4, 100, 0, 127},  /* GLASS HARP: a wet rim: high singing overtones, pure */
     {110, 85, 10, 25, 30, 38, 70, 40, 0, 60, 0, 70, 100, 100, 30, 25, 30, 65, 50, 80, 0, 1, 55, 1, 15, 0, 62, 90, 0, 1, 50, 0, 90},  /* MONK: a low chant, a sung vowel over it */
-    {35, 40, 127, 15, 40, 70, 40, 50, 0, 110, 90, 127, 40, 70, 80, 110, 20, 20, 80, 55, 30, 0, 30, 2, 0, 0, 85, 0, 85, 3, 100, 40, 0},  /* STATIC: a radio between stations: bright grains */
+    {30, 40, 85, 15, 40, 60, 40, 50, 0, 80, 70, 90, 40, 70, 70, 80, 20, 20, 80, 55, 0, 0, 0, 0, 0, 0, 85, 0, 45, 3, 80, 40, 0},  /* STATIC: a radio between stations: bright grains */
     {85, 70, 8, 10, 22, 45, 100, 10, 0, 60, 0, 80, 110, 120, 20, 15, 35, 80, 55, 85, 0, 2, 0, 0, 10, 8, 85, 20, 0, 1, 64, 0, 110},  /* LULLABY: sweet and simple: soft voices, a fifth over, a slow breath */
-    {80, 40, 110, 90, 70, 28, 90, 40, 0, 70, 40, 127, 90, 110, 100, 85, 120, 25, 40, 75, 30, 1, 70, 0, 50, 20, 60, 0, 70, 0, 35, 60, 20},  /* STORM: dark and rough: a heavy tide, wind and grit */
+    {70, 40, 80, 40, 60, 30, 80, 40, 0, 60, 40, 100, 90, 110, 90, 80, 110, 25, 40, 75, 0, 0, 0, 0, 40, 20, 60, 0, 35, 0, 35, 50, 20},  /* STORM: dark and rough: a heavy tide, wind and grit */
     {50, 120, 25, 10, 40, 65, 25, 60, 15, 90, 50, 120, 85, 105, 60, 45, 50, 40, 80, 90, 0, 3, 20, 1, 100, 30, 105, 80, 0, 2, 85, 10, 40},  /* PRISM: colours: partials evolving, a moving peak */
+    {0, 127, 0, 0, 0, 127, 127, 0, 0, 0, 0, 0, 8, 25, 0, 0, 0, 40, 64, 35, 0, 0, 0, 0, 0, 0, 85, 0, 0, 1, 64, 0, 127},                      /* IKEDA SINE: pure crystal test-pattern sine */
+    {0, 127, 0, 0, 0, 30, 127, 0, 0, 0, 0, 0, 18, 45, 0, 0, 0, 40, 35, 15, 0, 1, 0, 0, 0, 0, 40, 0, 0, 0, 30, 0, 127},                      /* IKEDA SUB: pure deep sine sub-drone */
+    {0, 127, 0, 0, 0, 120, 118, 0, 0, 0, 0, 90, 12, 35, 15, 60, 0, 40, 72, 30, 0, 0, 0, 0, 10, 127, 85, 0, 0, 1, 64, 0, 127},               /* IKEDA PHASE: beating micro-detuned sine interference */
+    {0, 65, 122, 0, 0, 120, 15, 80, 95, 115, 110, 127, 4, 20, 75, 120, 0, 20, 96, 38, 0, 3, 0, 2, 40, 60, 115, 60, 127, 4, 120, 90, 0},     /* IKEDA DATA: high-freq digital grains & datamatics static */
+    {115, 45, 0, 45, 78, 68, 35, 60, 0, 50, 20, 105, 10, 45, 40, 50, 20, 35, 72, 45, 0, 0, 30, 0, 15, 10, 80, 20, 0, 1, 64, 0, 0},             /* RAW SAW: bold analog detuned saw wall, clean & punchy */
+    {60, 35, 95, 25, 55, 52, 60, 45, 20, 65, 55, 115, 18, 65, 65, 75, 40, 30, 58, 60, 32, 1, 35, 0, 30, 15, 75, 20, 20, 1, 55, 35, 0},         /* NOISE WALL: rich filtered industrial texture, no crackle */
+    {45, 115, 15, 30, 25, 65, 20, 115, 65, 85, 70, 95, 8, 65, 35, 50, 15, 35, 78, 60, 64, 3, 50, 1, 25, 25, 105, 60, 0, 3, 85, 0, 0},          /* IRON CLANG: crisp metallic stretched harmonics */
+    {105, 55, 15, 50, 45, 58, 40, 80, 10, 60, 30, 90, 6, 38, 45, 65, 25, 28, 66, 40, 96, 0, 65, 0, 25, 35, 85, 30, 15, 2, 72, 10, 0},          /* ACID STATIC: biting resonant pulse choir, clean */
+    {105, 80, 20, 35, 55, 48, 55, 45, 0, 60, 20, 95, 35, 85, 45, 40, 35, 45, 56, 72, 24, 1, 45, 1, 25, 15, 78, 85, 0, 1, 55, 10, 0},           /* RUST CHOIR: dark haunting Utopia vocal choir */
+    {78, 88, 38, 20, 42, 52, 48, 50, 10, 65, 35, 100, 38, 90, 50, 42, 40, 45, 60, 75, 32, 1, 30, 0, 35, 22, 85, 65, 0, 2, 65, 22, 0},          /* UTOPIA HUM: clean eerie clinical drone + breath */
+    {108, 42, 12, 22, 58, 42, 78, 20, 0, 55, 10, 112, 75, 95, 42, 32, 35, 55, 54, 88, 12, 1, 18, 0, 15, 0, 80, 15, 0, 1, 52, 8, 92},           /* BLAZE PAD: warm emotional French deep-house chord pad */
+    {98, 92, 28, 18, 45, 46, 62, 25, 0, 65, 15, 105, 65, 92, 40, 30, 30, 50, 56, 85, 0, 1, 40, 1, 20, 0, 76, 98, 0, 1, 55, 18, 70},            /* BLAZE VOX: pitched-down soulful The Blaze vocal choir */
+    {22, 112, 42, 5, 22, 62, 28, 35, 55, 95, 85, 115, 55, 105, 38, 35, 25, 45, 74, 92, 0, 3, 15, 0, 45, 20, 98, 45, 0, 2, 78, 18, 60},         /* UTOPIA LAB: sterile clinical glass-harmonic drone */
+    {112, 52, 18, 18, 72, 50, 58, 30, 0, 60, 10, 118, 90, 100, 50, 38, 35, 50, 60, 86, 80, 1, 22, 0, 20, 10, 85, 25, 0, 1, 60, 12, 40},        /* JESSICA PAD: dark emotional Utopia string-choir tension */
 };
 
 /* the LFOs: RATE's free values (LFO_NFREE of them, 0.005 Hz .. 10 Hz), then its values on the grid, in MIDI clocks
@@ -874,7 +913,10 @@ static const char *const LEAD_PRESET_NAME[NLPRESET] = {
     "COPPER", "HONEY", "WICKER", "UMBER", "DAYBREAK",
     "MAHOGANY",
     "PRISM", "COMET", "RAIN", "FLINT",
-    "FURNACE", "THORN"};
+    "FURNACE", "THORN",
+    "PULSE SINE", "PULSE SUB", "PULSE CUT", "GLITCH ECHO",
+    "RAW SAW", "NOISE LEAD", "FM RAZOR", "MUTANT SIRN", "ACID BITE",
+    "FLARE VOX", "FLARE BRS", "MUTANT WSL", "MUTANT SAW"};
 static const uint8_t LEAD_PRESET[NLPRESET][23] = {
     /* WAVE CUT RESO MODE DET BRTH DRV GLD FENV VIB OCT   A   D   S   R TIME  FB MIX SPACE F.A F.D F.S F.R */
     {   24,  58,  40,  0,  40,   0,  32, 30,  55,  0,  3, 15, 70, 90, 50,   3, 51, 40,  70,  15,  70,  90,  50},   /* MOSS */
@@ -899,6 +941,19 @@ static const uint8_t LEAD_PRESET[NLPRESET][23] = {
     {   80,  54,  30,  1,  20,   0,  36,  0,  60,  0,  3,  2, 55, 65, 50,   4, 38, 30,  60,   2,  55,  65,  50},   /* FLINT */
     {   30,  58,  50,  1,  90,   0, 100,  0,  40,  0,  2,  8, 70, 92, 55,   5, 42, 26,  55,   8,  70,  92,  55},   /* FURNACE */
     {    0,  40,  62,  0,  24,   0,  96, 18,  80,  0,  2,  0, 48, 72, 14,   3,  0,  0,   0,   0,  34,  10,  14},   /* THORN */
+    {  128, 127,   0,  0,   0,   0,   0,  0,   0,  0,  3,  0, 10,127, 16,   0,  0,  0,  18,   0,  10, 127,  16},   /* IKEDA SINE: pure sine lead */
+    {  128,  42,   0,  0,   0,   0,   0,  0,   0,  0,  1,  4, 15,127, 20,   0,  0,  0,   0,   4,  15, 127,  20},   /* IKEDA SUB: clean sine sub-bass lead */
+    {  118,  96,  22,  0,   0,   0,  12,  0,  40,  0,  3,  0, 26,  0, 10,   2, 60, 35,  15,   0,  20,   0,  10},   /* IKEDA PULSE: razor-cut digital pulse */
+    {   96, 112,  58,  0,   0,  15,  38,  0,  75,  0,  4,  0, 20, 12, 10,   0, 96, 65,  22,   0,  16,   0,  10},   /* IKEDA DATA: ultra-fast 1/32 glitch echo lead */
+    {    0,  78,  52,  0,  72,  10,  92, 12,  65,  0,  2,  0, 55, 95, 24,   3, 42, 24,  35,   0,  45,  70,  24},   /* RAW SAW: punchy overdriven detuned saw */
+    {   32,  72,  58,  0,  55,  78,  86, 18,  60, 18,  3,  2, 65, 95, 32,   4, 58, 38,  45,   2,  50,  65,  32},   /* NOISE LEAD: gritty industrial breath/noise lead */
+    {   48,  82,  64,  0,  68,  20,  96,  8,  78,  0,  3,  0, 38, 85, 18,   2, 52, 32,  28,   0,  28,  38,  18},   /* FM RAZOR: crisp harmonically rich pulse lead */
+    {   18,  64,  48,  0,  48,  36,  76, 72,  48, 65,  3, 18, 85,105, 60,   5, 76, 48,  82,  18,  70,  85,  60},   /* UTOPIA SIRN: eerie overdriven glide siren */
+    {    0,  36,  76,  0,  20,   0,  94, 20,  88,  0,  2,  0, 42, 68, 16,   3, 38, 22,  25,   0,  32,  12,  16},   /* ACID BITE: punchy 303-style resonant acid */
+    {  128,  66,  12,  0,  20,  42,  24, 52,  18, 28,  2, 48, 82,115, 72,   6, 58, 38,  98,  48,  82, 115,  72},   /* BLAZE VOX: lush breathy vocal-synth glide lead */
+    {   16,  52,  22,  1,  58,   6,  38,  0,  46,  8,  3, 34, 86,105, 72,   6, 48, 32,  92,  48,  86,  95,  72},   /* BLAZE BRS: warm emotional poly French-touch brass */
+    {  128,  78,   8,  0,   0,  28,  16, 68,   0, 52,  3, 38, 72,112, 68,   5, 74, 48, 102,  38,  72, 112,  68},   /* UTOPIA WSL: iconic eerie Utopia whistle/theremin */
+    {    8,  56,  42,  0,  42,  12,  62, 34,  58, 18,  2, 10, 62, 92, 42,   4, 56, 36,  72,  10,  58,  72,  42},   /* UTOPIA SAW: dark tense cinematic mono saw */
 };
 
 static void lead_preset(uint8_t *v, uint32_t i)   /* preset i into LEAD's settings (its MIXER level as it is); CUSTOM
@@ -1335,8 +1390,7 @@ static void value_text(int p, uint8_t x, char *b)
         text_cat(b, CHORD_NAME[x % NCHORDS]);
         break;
     case F_VOICING: {
-        static const char *const VO[3] = {"CLOSE", "OPEN", "WIDE"};
-        text_cat(b, VO[x % 3u]);
+        text_cat(b, VOICING_NAME[x % NVOICING]);
         break;
     }
     case F_GPRESET:
@@ -1440,7 +1494,7 @@ static void value_text(int p, uint8_t x, char *b)
         break;
     case F_KB: {
 #if FRS_LEAD
-        static const char *const KB[4] = {"DRONE", "GLINT", "BASS", "LEAD"};
+        static const char *const KB[4] = {"DRONE", "AURA", "BASS", "LEAD"};
         text_cat(b, KB[x % 4u]);
 #else
         static const char *const KB[3] = {"DRONE", "GLINT", "BASS"};
@@ -1533,6 +1587,64 @@ static void value_text(int p, uint8_t x, char *b)
     case F_ONOFF:
         text_cat(b, x ? "ON" : "OFF");
         break;
+    case F_INT:
+        int_text((int32_t)x, b);
+        text_cat(b, "%");
+        break;
+    case F_IKKIT: {
+        static const char *const KITS[10] = {
+            "GLITCH", "TR-808", "TR-909", "INDUST",
+            "PULSE", "CR-78", "DUB", "8-BIT",
+            "MUTANT", "FLARE"
+        };
+        text_cat(b, KITS[x % 10u]);
+        break;
+    }
+    case F_IKPAT:
+        if (x >= 84u) {
+            text_cat(b, "GEN RANDOM");
+        } else {
+            static const char *const IKP[84] = {
+                "DUB CALMO", "DATA IPNOT.", "DATA SCURO", "DATA ENERG.",
+                "AMB CALMO", "AMB IPNOT.", "AMB SCURO", "IND SCURO",
+                "IND ENERG.", "TRIP HOP", "POLIRITMO", "TEST PAT 1",
+                "TEST PAT 2", "CLICK 3/4", "DATI RUIDO", "IMPULSO SUB",
+                "ALTI RADI", "CASCATA", "OTTAVI BUCHI", "ACCELERANDO",
+                "PIOGGIA CLK", "SINUS INSEG.", "DIALOGO", "QUASI VUOTO",
+                "PURE SUBCLK", "PURE MATRIX", "PURE 5/4", "PURE 7/8",
+                "TECHNO 909", "ACID 909", "MINIMAL 4/4", "ELECTRO 808",
+                "BOOM BAP", "TRAP 808", "MIAMI 808", "BERLIN DUB",
+                "DUB STEPPER", "BREAKBEAT", "JUNGLE", "IDM FRACTURE",
+                "CR78 BOSSA", "CR78 ROBOT", "CR78 WALTZ", "IND STOMP",
+                "EBM DRIVE", "8BIT ARCADE", "8BIT BOSS", "AMB PULSE",
+                "SUB DRIFT", "WIDE VOID", "NULL PULSE", "SLOW RADAR",
+                "DEEP BREATH", "SPARSE CLK", "ZERO SPACE", "HORIZON 32",
+                "MONO SUB", "MICRO DUST", "PHASE DRIFT", "NIGHT CODE",
+                "SILENT GRID", "ICE SIGNAL", "LONG WAVE", "ABYSS CLK",
+                "MUTANT OPEN", "RUNAWAY", "TEST CHAMBER", "MARROW DUB",
+                "MUTANT CHASE", "MUTANT LAB", "MUTANT SWARM", "LOST PAGES",
+                "WIRE PULSE", "SEALED BAG",
+                "FLARE LAND", "FLARE IRON", "FLARE SKY", "FLARE CROWN",
+                "FLARE GAZE", "FLARE YOUTH",
+                "CUMBIA CLAS", "CUMBIA REBAJ", "CUMBIA DIGIT", "CHICHA PSYCH"
+            };
+            text_cat(b, IKP[x % 84u]);
+        }
+        break;
+    case F_IKRAFF:
+        int_text((int32_t)x + 1, b);
+        text_cat(b, "x");
+        break;
+    case F_SCCHAIN: {
+        static const char *const SC[5] = {"OFF", "1-2", "1-4", "1-8", "ALL 16"};
+        text_cat(b, SC[x % 5u]);
+        break;
+    }
+    case F_SCBARS: {
+        static const char *const SB[4] = {"1 BAR", "2 BARS", "4 BARS", "8 BARS"};
+        text_cat(b, SB[x % 4u]);
+        break;
+    }
     case F_MEDIA:
         text_cat(b, x == 0u ? "OFF" : x == 1u ? "TAPE" : x == 2u ? "VINYL" : x == 3u ? "AM" : "PHONE");
         break;

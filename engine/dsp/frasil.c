@@ -24,6 +24,10 @@
 #include <stddef.h>
 #include "dsp.h"
 #include "frasil.h"
+#include "ikeda.h"
+
+static ikeda_engine_t G_ikeda;
+ikeda_engine_t *noctis_ikeda(void) { return &G_ikeda; }
 
 #define NV FR_NV
 #define NP 8
@@ -2634,6 +2638,7 @@ void frasil_render(int32_t *lr, uint32_t n, float gain)
         }
         prof(FR_PROF_BASS);
         bass_render(bsl, bsr, m, &T.bass);   /* the bass (its share of the reverb after the filter: below) */
+        ikeda_render(&G_ikeda, spl, spr, rinl, rinr, m); /* NOCTIS: 8-voice procedural Ikeda glitch drums + reverb send */
 #if FRS_LEAD
         mx_ramp(bsl, bsr, 0, 0, m, &mx_was[1], P.mx_bass);   /* (its level here, gliding: the filter, the cloud and the
                                                                * mix have it so) */
@@ -3289,6 +3294,7 @@ float frasil_rate(void) { return br_fs; }
 
 void frasil_init(float fs)
 {
+    ikeda_init(&G_ikeda);
     uint32_t i, j;
 #if !BR_FS_CONST
     fs = fs >= 44100.0f && fs <= (float)BR_FS_MAX ? fs : fs > (float)BR_FS_MAX ? (float)BR_FS_MAX : 44100.0f;   /* (the

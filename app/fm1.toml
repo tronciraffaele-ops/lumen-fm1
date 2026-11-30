@@ -1,20 +1,21 @@
-# FRASIL's build settings (fm1-base's tools/build.py: ./build.sh)
-name = "FRASIL"                # the build's files: frasil.fwsc, frasil-X.Y.fwsc
-id_prefix = "FM-1_47"          # package identity: dev FM-1_4700, releases FM-1_47XXYYZZ
-usb_manufacturer = "FRASIL"
-usb_product = "FRASIL FM-1"
-ble = false                    # no Bluetooth: its RAM and pool go to the sound
+# NOCTIS build settings (fm1-base's tools/build.py: ./build.sh)
+name = "NOCTIS-BT"               # the build's files: noctis.fwsc, noctis-X.Y.fwsc
+id_prefix = "FM-1_48"          # package identity: dev FM-1_4800, releases FM-1_48XXYYZZ
+usb_manufacturer = "NOCTIS"
+usb_product = "NOCTIS FM-1"
+ble = true                     # Bluetooth MIDI (stack proprio della base: +10 KB RAM, +1 KB pool, +45 KB flash)
+ble_stack = "own"
+ble_central = true             # l'FM-1 si collega anche a dispositivi MIDI BLE (il Cardputer)
+usb_audio_out = false          # il computer non suona attraverso l'FM-1: libera il ring da 8 KB per il Bluetooth
 backup = true                  # the scenes and the settings backed up and restored over USB (device/backup.c)
-backup_ext = "frasil"          # the backup files: scenes.frasil
+backup_ext = "noctis"          # the backup files: scenes.noctis
 backup_holds = "the 16 scenes and the settings"
-mirror = true                  # the screen and the panel mirrored over USB-MIDI (device/mirror.c, card #279: GitHub issue
-                               # #9, the screen big on a computer, a phone or an iPad); off until a viewer asks, its work
-                               # in the main loop only (app.h MR_SEGW, MRQ: its RAM; ui.c app_redraw)
-pool_spare = 5120              # the pool kept spare (fm1-base's 8192): the mirror took 3080 B of it (its rows' hashes,
-                               # its two frame buffers), 5588 B free at 3.4; nothing taken from the sound
+mirror = false                 # disabled to give full RAM headroom to BLE MIDI + the 32-step drum engine
+pool_spare = 4096
 include = ["../engine", "../engine/dsp"]   # FRASIL's engine (engine/: the sound and the brain, no FM-1)
 o2 = ["../engine/dsp/*.c"]     # the DSP at -O2, compiled apart
 o2_cflags = ["-DFRS_LEAD=1"]   # with the LEAD, as app.h has it (card #144; the engine's own builds without it)
+font_trim = true               # noctis-bt 3.9: ogni carattere solo nel suo riquadro acceso (stessi pixel, ~37 KB in meno)
 words = "words.tsv"
 gen = ["tools/gen_logo.py assets/frasil-logo.png {gen}/frasil_logo.h 216",   # the logo, 4-bit, for the screen
        "tools/gen_logo.py assets/frasil-logo.png {gen}/frasil_saver.h 112 SAVER"]   # and smaller, the screensaver's

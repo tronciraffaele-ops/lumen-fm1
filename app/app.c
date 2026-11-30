@@ -239,6 +239,11 @@ typedef struct {
                                           * padding byte reads: 1, CHANNEL, NORMAL), its OCTAVE in HEADER's byte past
                                           * DARK's bit; the padding's last, the record's size the same (300) */
 } settings_t;
+/* noctis-bt: lo stile delle pagine (0 CLASSICO, 1 NOTTURNO, 2 CARBONE) e lo ZOOM spento, salvati nei bit 5-7 del
+ * byte ANIMATIONS delle impostazioni (le registrazioni vecchie hanno 0 o 1: stile classico, zoom acceso) */
+static struct { uint8_t style, zoom_off, page_view; uint32_t at, at_p; } look;
+static uint8_t recmode;                  /* noctis-bt 3.7: REC MODE, 0 OVERDUB, 1 FROM ZERO (OBJ_LSEQ's head: lseq.c ls_dev_*) */
+#define LOOK_NSTYLE 3u                    /* (CARBON: solo i colori, il disposizione classica) */
 
 typedef struct {
     uint32_t magic;
@@ -548,13 +553,13 @@ static void mout_init(void)
 }
 static void mout_put(uint32_t status, uint32_t d1, uint32_t d2)   /* a channel message, CIN its status' high nibble */
 {
-    plat_midi_send(status >> 4 | status << 8 | (d1 & 127u) << 16 | (d2 & 127u) << 24, TO_USB);
+    plat_midi_send(status >> 4 | status << 8 | (d1 & 127u) << 16 | (d2 & 127u) << 24, TO_USB | TO_BLE);   /* noctis-bt: anche al Bluetooth (il Cardputer) */
     mout.sent++;
 }
 static int mout_room(uint32_t keep)      /* room in USB's ring past keep (none listening: sent anyway, the SMK-37's jack
                                           * takes it; USB drops it) */
 {
-    uint32_t r = plat_midi_out_room(TO_USB);
+    uint32_t r = plat_midi_out_room(TO_USB | TO_BLE);
     return !r || r > keep;
 }
 static uint32_t mout_curve(uint32_t v)   /* VELOCITY: the key's 1 .. 127 as it goes out */
@@ -569,6 +574,9 @@ static uint32_t mout_curve(uint32_t v)   /* VELOCITY: the key's 1 .. 127 as it g
     return v < 1u ? 1u : v > 127u ? 127u : v;
 }
 #include "mseq.c"                        /* MIDI's arpeggio and sequence (card #169) */
+#if FRS_LSEQ
+#include "lseq.c"                        /* noctis-bt 3.7: the LEAD's sequence (MIDI's sequencer's second) */
+#endif
 /* RETURN's level as the platform takes it: to the square of the setting (as MASTER's), gliding there a whole turn in
  * 80 ms, no zipper; nothing coming in, nothing to hear (the platform's mix reads the stream whatever it is) */
 static void mout_ret_run(void)
@@ -1021,8 +1029,17 @@ static void mout_unbyte(uint8_t b, uint8_t head)
 #define HEAD_BYTE() ((uint8_t)(hdr.dark | mout_oct_bits() | (uint32_t)st.v[P_TRANSPORT] << 5))   /* settings_t.head: DARK,
                                           * MIDI's OCTAVE, CLOCK OUT, TRANSPORT, NOTES OUT */
 #define MOUT_SEL() (mout.sel != 0)
+#if FRS_LSEQ
+#define MD_REC_ON() (md[MD_REC] != 0 || ls_rec() != 0)   /* (MIDI's sequence recording, card #169; the LEAD's) */
+#else
 #define MD_REC_ON() (md[MD_REC] != 0)   /* (MIDI's sequence recording, card #169) */
+#endif
 #define MD_SAVE(s) md_save(s)
+#if FRS_LSEQ
+#define LS_SAVE(s) ls_save(s)
+#else
+#define LS_SAVE(s) 0
+#endif
 static uint32_t kb_ui(void) { return mout.sel ? T_MIDI : st.v[P_KB]; }   /* the track the pages are of (T_MIDI: MIDI's) */
 static int32_t mout_sel_at(void) { return mout.sel ? (int32_t)PD[P_KB].max + 1 : (int32_t)st.v[P_KB]; }   /* SELECT's place */
 #define TRK_COL(t) ((t) == T_MIDI ? NTRK_COL - 1u : (t))   /* its column in TRACK_PAGES */
@@ -1031,6 +1048,7 @@ static int32_t mout_sel_at(void) { return mout.sel ? (int32_t)PD[P_KB].max + 1 :
 #define MIX_RET() 0
 #define MD_REC_ON() 0
 #define MD_SAVE(s) 0
+#define LS_SAVE(s) 0
 static uint32_t kb_ui(void) { return st.v[P_KB]; }
 static int32_t mout_sel_at(void) { return (int32_t)st.v[P_KB]; }
 #define TRK_COL(t) (t)
@@ -1337,9 +1355,11 @@ static int welcome_knob(void);
 
 /* an encoder's detents (every read of them goes through here): one wakes it; the knob that did, dropped while it
  * turns on (SAVER_GRACE_MS of rest, SAVER_GRACE_MAX at most), and any knob that soon after a wake */
+static int8_t venc[NE];                  /* noctis-bt 3.8: detents a controller's knob turned (ctl_cc), read as the FM-1's */
 static int32_t enc_read(int e)
 {
-    int32_t d = plat_enc(e);
+    int32_t d = plat_enc(e) + venc[e];
+    venc[e] = 0;
     uint32_t now, cap;
     if (!d)
         return 0;
@@ -1446,6 +1466,12 @@ static int ways_on(uint32_t track, uint32_t way)
     if (track == T_MIDI)                 /* (MIDI's, card #169: app/mseq.c) */
         return md[MD_TYPE] == way;
 #endif
+#if FRS_LSEQ
+    if (track == 3u)                     /* (the LEAD's: SEQ alone, app/lseq.c) */
+        return way == SQT_SEQ && ls_on();
+#endif
+    if (track == 1u && way == SQT_ARP && sq_arps())   /* (noctis-bt 3.9: AURA's SEQ through its arpeggio, both on) */
+        return 1;
     return track == 0u ? way == SQT_SEQ && st.v[P_DQ_ON] : st.v[track == 1u ? P_SQ_TYPE : P_BQ_ON] == way;
 }
 
@@ -1459,21 +1485,45 @@ static int page_off(uint32_t p)          /* a page that waits for its ARP or its
            || ((p == PG_MARP2 || p == PG_MARP3) && !ways_on(T_MIDI, SQT_ARP))
            || ((p == PG_MSEQ2 || p == PG_MSEQ3) && !ways_on(T_MIDI, SQT_SEQ))
 #endif
+#if FRS_LSEQ
+           || ((p == PG_LSEQ2 || p == PG_LSEQ3) && !ways_on(3u, SQT_SEQ))
+           || p == PG_LNOSEQ             /* (NOT AVAILABLE FOR LEAD: the LEAD has its SEQ now, noctis-bt 3.7) */
+#endif
         ;
 }
 
 /* a button's pages: the selected track's, and those every track has; the flow's two SAVE pages, its own; LOFI TAPE II
  * only while TAPE is on (skipped, not greyed, when the pages are stepped through) */
+/* NOCTIS: DRUM track state & KEY LIGHTS config (declared early so page_hidden() can filter DRUM SEQ pages cleanly) */
+static struct {
+    uint8_t sel;                         /* 1 when DRUM is selected via TRACK encoder A */
+    uint8_t voice;                       /* 0..7 voice being edited on DRUM WRITE */
+    uint8_t step;                        /* 0..31 step being edited on DRUM WRITE */
+    uint8_t act;                         /* 0: -, 1: CLR ROW, 2: CLR ALL, 3: RANDOM */
+    uint8_t rec;                         /* 0: OFF, 1: LIVE REC (overdub on playhead), 2: STEP REC (auto-advance) */
+    uint8_t leds_mode;                   /* 0: TRACK, 1: HARMONY (DRONE+BASS+AURA), 2: DRONE+BS */
+    uint8_t scale_lvl;                   /* 0: OFF, 1: LOW, 2: MID, 3: MAX (default 1: LOW) */
+    uint8_t note_lvl;                    /* 0: OFF, 1: LOW, 2: MID, 3: MAX (default 3: MAX) */
+    uint8_t drum_lvl;                    /* 0: OFF, 1: LOW, 2: MID, 3: MAX (default 3: MAX) */
+    uint32_t at;                         /* last knob touch timestamp */
+    prm_t at_p;                          /* last knob touched */
+} ik_ui = {0, 0, 0, 0, 0, 0, 1, 3, 3, 0, 0};
+
 static int page_hidden(uint32_t p)
 {
+    if (p == PG_IKEDA1 || p == PG_IKEDA_EDIT || p == PG_IKEDA2 || p == PG_IKEDA_TUNE || p == PG_IKEDA_MUTE)
+        return !ik_ui.sel;
+    if (ik_ui.sel && (PAGES[p].button == B_SEQ || PAGES[p].button == B_EDIT ||
+                      PAGES[p].button == B_ENV || PAGES[p].button == B_ARP) && PAGES[p].track != T_ANY)
+        return 1;
     return (PAGES[p].track != T_ANY && PAGES[p].track != kb_ui()) || page_off(p) || p == PG_SAVE || p == PG_SAVEAS;
 }
 
 /* the setting under knob i of page p. KEYS: the selected track's. A first page of ARP or SEQ turned OFF: its ON/OFF alone.
  * RECORD on LIVE a track's steps page is no step editor: what a take asks for (LIVE_K) */
 static const prm_t LIVE_K[3][4] = {{P_DQ_LEN, P_DQ_RATE, P_DQ_UNDO, P_KY_DR_STACK},
-                                     {P_SQ_LEN, P_ARP_RATE, P_SQ_UNDO, NPARAM},
-                                     {P_BQ_STEPS, P_BQ_LEN, P_BQ_UNDO, NPARAM}};
+                                     {P_SQ_LEN, P_ARP_RATE, P_SQ_UNDO, K_RECMODE},   /* (noctis-bt 3.7: REC MODE) */
+                                     {P_BQ_STEPS, P_BQ_LEN, P_BQ_UNDO, K_RECMODE}};
 
 static prm_t page_knob(uint32_t p, uint32_t i)
 {
@@ -1505,6 +1555,12 @@ static prm_t page_knob(uint32_t p, uint32_t i)
     if (i && ((p == PG_MARP && !ways_on(T_MIDI, SQT_ARP)) || (p == PG_MSEQ && !ways_on(T_MIDI, SQT_SEQ))))
         return NPARAM;
 #endif
+#if FRS_LSEQ
+    if (i && p == PG_LSEQ && !ways_on(3u, SQT_SEQ))
+        return NPARAM;
+    if (p == PG_LSEQ2 && ls_rec() == 2u)   /* (the LEAD's as MIDI's: SEQ LENGTH, RATE, UNDO TAKE, REC MODE) */
+        return i == 0u ? K_LS0 + MD_LEN : i == 1u ? K_LS0 + MD_RATE : i == 2u ? K_LS0 + MD_UNDO : (prm_t)K_RECMODE;
+#endif
     if (p == PG_DSEQ2 && st.v[P_DQ_REC] == 2u)
         return LIVE_K[0][i & 3u];
     if (p == PG_SEQ2 && st.v[P_SQ_REC] == 2u)
@@ -1512,8 +1568,8 @@ static prm_t page_knob(uint32_t p, uint32_t i)
     if (p == PG_BSEQ2 && st.v[P_BQ_REC] == 2u)
         return LIVE_K[2][i & 3u];
 #if FRS_MIDI_OUT
-    if (p == PG_MSEQ2 && md[MD_REC] == 2u)   /* (MIDI's as GLINT's: SEQ LENGTH, RATE, UNDO TAKE) */
-        return i == 0u ? K_MD(MD_LEN) : i == 1u ? K_MD(MD_RATE) : i == 2u ? K_MD(MD_UNDO) : (prm_t)NPARAM;
+    if (p == PG_MSEQ2 && md[MD_REC] == 2u)   /* (MIDI's as GLINT's: SEQ LENGTH, RATE, UNDO TAKE, REC MODE) */
+        return i == 0u ? K_MD(MD_LEN) : i == 1u ? K_MD(MD_RATE) : i == 2u ? K_MD(MD_UNDO) : (prm_t)K_RECMODE;
 #endif
     return PAGES[p].p[i];
 }
@@ -1526,6 +1582,9 @@ static void page_back(void)              /* the page gone with its ARP or SEQ: t
 #if FRS_MIDI_OUT
                   : fm.page == PG_MARP2 || fm.page == PG_MARP3 ? PG_MARP
                   : fm.page == PG_MSEQ2 || fm.page == PG_MSEQ3 ? PG_MSEQ
+#endif
+#if FRS_LSEQ
+                  : fm.page == PG_LSEQ2 || fm.page == PG_LSEQ3 ? PG_LSEQ
 #endif
                   : PG_DSEQ;
 }
@@ -1713,7 +1772,7 @@ static struct {
     int8_t pct;                          /* the level drawn, 0..100; -1: no battery */
     uint8_t zone;                        /* its colour: 0 green, 1 yellow, 2 red */
     uint8_t n;                           /* the readings since it started, up to ten */
-} batt = {0, -1, 0, -1, 0, 0};
+} nbatt = {0, -1, 0, -1, 0, 0};
 
 static int batt_curve(int32_t mv)       /* a Li-ion cell's level at mv, 0..100 */
 {
@@ -1741,25 +1800,25 @@ static void batt_tick(void)             /* each UI frame: a reading a second */
     uint32_t now = plat_ms();
     int32_t mv;
     int p;
-    if (batt.at && now - batt.at < 1000u)
+    if (nbatt.at && now - nbatt.at < 1000u)
         return;
-    batt.at = now | 1u;
-    batt.raw = plat_battery_raw();       /* (0: not read yet, -1 here as before) */
-    if (batt.raw <= 0)
-        batt.raw = -1;
-    if (batt.raw < 16) {                 /* (none, or nothing on the divider) */
-        batt.mv16 = 0;
-        batt.pct = -1;
-        batt.n = 0;
+    nbatt.at = now | 1u;
+    nbatt.raw = plat_battery_raw();       /* (0: not read yet, -1 here as before) */
+    if (nbatt.raw <= 0)
+        nbatt.raw = -1;
+    if (nbatt.raw < 16) {                 /* (none, or nothing on the divider) */
+        nbatt.mv16 = 0;
+        nbatt.pct = -1;
+        nbatt.n = 0;
         return;
     }
-    mv = batt.raw * 4200 / APP_BATT_RAW_4V2;
-    batt.mv16 = batt.mv16 ? batt.mv16 + (mv * 16 - batt.mv16) / (batt.n < 10u ? 4 : 32) : mv * 16;
-    batt.n += batt.n < 10u;
-    p = batt_curve(batt.mv16 / 16);
-    if (batt.pct < 0 || p >= batt.pct + 2 || p <= batt.pct - 2) {
-        batt.zone = batt_zone(p, batt.pct < 0 ? 0u : batt.zone);
-        batt.pct = (int8_t)p;
+    mv = nbatt.raw * 4200 / APP_BATT_RAW_4V2;
+    nbatt.mv16 = nbatt.mv16 ? nbatt.mv16 + (mv * 16 - nbatt.mv16) / (nbatt.n < 10u ? 4 : 32) : mv * 16;
+    nbatt.n += nbatt.n < 10u;
+    p = batt_curve(nbatt.mv16 / 16);
+    if (nbatt.pct < 0 || p >= nbatt.pct + 2 || p <= nbatt.pct - 2) {
+        nbatt.zone = batt_zone(p, nbatt.pct < 0 ? 0u : nbatt.zone);
+        nbatt.pct = (int8_t)p;
     }
 }
 
@@ -2063,6 +2122,9 @@ static void scene_go(uint32_t s)
     ldp_load(s);                         /* (its LEAD: its own object's; none, MOSS) */
 #if FRS_MIDI_OUT
     md_load(s);                          /* (its MIDI arpeggio and sequence: OBJ_MSEQ's; none, the defaults: card #169) */
+#if FRS_LSEQ
+    ls_load(s);                          /* (its LEAD sequence: OBJ_LSEQ's) */
+#endif
     page_back();                         /* (a MIDI page now hidden left for its first, as eng_type_changed's) */
 #endif
 #endif
@@ -2127,7 +2189,7 @@ static int store_all(void)
         set.seq[i] = seq[i];
     set.metro_off = !st.metro;
     set.speaker_off = !st.v[P_SPEAKER];
-    set.anim = st.v[P_ANIM];
+    set.anim = (uint8_t)(st.v[P_ANIM] | (look.style & 3u) << 5 | (look.zoom_off ? 0x80u : 0u) | (look.page_view ? 0x10u : 0u));
     set.saver_off = saver_byte();
     set.head = HEAD_BYTE();
     set.a4 = (int8_t)((int32_t)a4.hz - 440);
@@ -2324,11 +2386,14 @@ static void prefs_save(void)
 #if FRS_MIDI_OUT
         md_dev_save();                   /* (RETURN, MIDI's KEYS: not in store_all's records) */
 #endif
+#if FRS_LSEQ
+        ls_dev_save();                   /* (REC MODE: OBJ_LSEQ's head) */
+#endif
         return;
     }
     settings_keys();
     set.speaker_off = !st.v[P_SPEAKER];
-    set.anim = st.v[P_ANIM];
+    set.anim = (uint8_t)(st.v[P_ANIM] | (look.style & 3u) << 5 | (look.zoom_off ? 0x80u : 0u) | (look.page_view ? 0x10u : 0u));
     set.saver_off = saver_byte();
     set.head = HEAD_BYTE();
     set.a4 = (int8_t)((int32_t)a4.hz - 440);
@@ -2341,6 +2406,9 @@ static void prefs_save(void)
         store_old &= ~2u;
 #if FRS_MIDI_OUT
     md_dev_save();                       /* (RETURN, if it changed: OBJ_MSEQ's head, card #169) */
+#endif
+#if FRS_LSEQ
+    ls_dev_save();                       /* (REC MODE, if it changed: OBJ_LSEQ's head) */
 #endif
 }
 
@@ -2372,7 +2440,7 @@ static int scene_write(uint32_t s, const char *name)
     scn.used |= (uint16_t)(1u << s);
     fm.scene = (uint8_t)s;
 #if FRS_LEAD                             /* (and its LEAD, its own object: ldp_save) */
-    if (scenes_save() == 0 && store_all() == 0 && ldp_save(s) == 0 && MD_SAVE(s) == 0) {
+    if (scenes_save() == 0 && store_all() == 0 && ldp_save(s) == 0 && MD_SAVE(s) == 0 && LS_SAVE(s) == 0) {
 #else
     if (scenes_save() == 0 && store_all() == 0) {
 #endif
@@ -3113,6 +3181,9 @@ static void state_load(void)
 #if FRS_MIDI_OUT
     mout_unbyte(set.magic == SET_MAGIC ? set.mout : 0u, set.magic == SET_MAGIC ? set.head : 0u);   /* MIDI OUT's */
     md_dev_load();                       /* (RETURN: OBJ_MSEQ's head, card #169) */
+#if FRS_LSEQ
+    ls_dev_load();                       /* (REC MODE: OBJ_LSEQ's head; none, OVERDUB) */
+#endif
 #endif
     a4_take(set.magic == SET_MAGIC ? (uint32_t)(440 + set.a4) : 440u);   /* TUNE A4 (an earlier record, none: 440) */
     if (set.magic == SET_MAGIC) {
@@ -3139,7 +3210,10 @@ static void state_load(void)
         st.v[P_MORPH] = 0;               /* (CUT at every start, whatever it was left on) */
         st.v[P_LOAD] = set.load ? 1 : 0;
         st.v[P_SPEAKER] = !set.speaker_off;
-        st.v[P_ANIM] = set.anim ? 1 : 0;
+        st.v[P_ANIM] = set.anim & 1u;
+        look.style = (uint8_t)((set.anim >> 5 & 3u) % LOOK_NSTYLE);
+        look.zoom_off = (uint8_t)(set.anim >> 7 & 1u);
+        look.page_view = (uint8_t)(set.anim >> 4 & 1u);
         saver_unbyte(set.saver_off);     /* SCREENSAVER, IDLE TIME (an earlier record, or one before it: ON, ten) */
         st.v[P_CLOCK] = set.clock == 1u;
         st.v[P_TRANSPORT] = (uint8_t)(set.head >> 5 & 1u);   /* (HEADER's byte, card #204: an earlier record's FOLLOW) */
@@ -3188,6 +3262,9 @@ static void state_load(void)
     ldp_load(fm.scene);                  /* (LEAD's: the scene's, as last stored; NEW SHARD, none: MOSS) */
 #if FRS_MIDI_OUT
     md_load(fm.scene);                   /* (MIDI's arpeggio and sequence: the scene's; NEW SHARD, none) */
+#if FRS_LSEQ
+    ls_load(fm.scene);
+#endif
 #endif
 #endif
     sound_mark();                        /* the sound saved last: nothing changed yet */
@@ -3197,6 +3274,10 @@ static void state_load(void)
 void app_init(void)
 {
     eng_init(44100.0f);                  /* (the FM-1: 44.1 kHz) */
+#if FRS_LSEQ
+    ld_seq_on = ls_midi_on;              /* (LEAD CH's notes into the LEAD's sequence while it records) */
+    ld_seq_off = ls_midi_off;
+#endif
     eng_keys_touch(1);                   /* (3.0: the keys honour KEYS) */
 #if FRS_MIDI_OUT
     mout_init();
@@ -3263,16 +3344,116 @@ void app_midi_raw(uint32_t pkt)
 }
 #endif
 
+/* noctis-bt: dispositivi MIDI Bluetooth (il Cardputer, una tastiera). OCT+ tenuto e REC: la prima volta cerca,
+ * OCT+ tenuto e ALGORITHM girato sceglie fra i trovati (il nome in alto), di nuovo OCT+ e REC si collega; collegato,
+ * OCT+ e REC lo lascia. Mentre cerca, ogni dispositivo nuovo è detto in alto. */
+#include "btdev.h"
+static struct { uint8_t looking; int found; } btd;
+static void btd_say_pick(void)
+{
+    char name[21];
+    if (btdev_found(btdev_pick(), name, 0))
+        app_say("BT", name);
+    else
+        app_say("BT", "CERCO...");
+}
+static void btd_button(void)
+{
+    int ev;
+    if (!btdev_busy() && !btd.looking) {
+        btd.looking = 1;
+        btd.found = 0;
+        app_say("BT", "CERCO...");
+        return;
+    }
+    ev = btdev_save();
+    btd.looking = 0;
+    app_say(ev == BTDEV_CONNECTING ? "BT COLLEGO" : "BT", ev == BTDEV_CONNECTING ? btdev_name() : btdev_word(ev));
+}
+static void btd_tick(void)
+{
+    int n = (btd.looking || fm.page == PG_BT) ? btdev_count() : 0, ev;
+    btdev_page(btd.looking || fm.page == PG_BT);
+    if (n > btd.found && btdev_pick() < n)
+        btd_say_pick();
+    btd.found = n;
+    while ((ev = btdev_event()) != BTDEV_NONE)
+        if (ev == BTDEV_CONNECTED || ev == BTDEV_NO_ANSWER || ev == BTDEV_LOST || ev == BTDEV_COMPUTER || ev == BTDEV_COMPUTER_GONE)
+            app_say("BT", ev == BTDEV_CONNECTED ? btdev_name() : btdev_word(ev));
+}
+
+/* noctis-bt: il Cardputer (o un computer) comanda la batteria via MIDI, senza SysEx (passa anche sul Bluetooth):
+ *  - canale 10, note 36-47 = voci 0-11 della batteria Ikeda (velocity > 95: accento);
+ *  - canale 16, CC: 102 inizio pattern (valore = passi 1-32), 103/104 bpm basso/alto (7 bit ciascuno), 105 voce 0-11,
+ *    106-115 i 10 byte a 7 bit della voce (64 bit, LSB prima), 116 = 1 applica, 116 = 2 chiedi il pattern (l'FM-1
+ *    lo rimanda con la stessa sequenza, chiusa da 116 = 3), 117 kit 0-9, 118 batteria accesa/spenta */
+static struct { uint64_t rows[IKEDA_NVOICES]; uint8_t len, voice, bpm_lo, bpm_hi; } nb_in;
+static uint64_t nb_unpack(const uint8_t *o) { uint64_t v = 0; int i; for (i = 9; i >= 0; i--) v = v << 7 | (o[i] & 0x7Fu); return v; }
+static void nb_cc_out(uint32_t cc, uint32_t v) { plat_midi_send(0x0Bu | 0xBFu << 8 | (cc & 127u) << 16 | (v & 127u) << 24, TO_USB | TO_BLE); }
+static void nb_dump(void)                /* il pattern in suono, al Cardputer: come lo riceviamo noi */
+{
+    ikeda_engine_t *ik = noctis_ikeda();
+    uint32_t v, i, bpm = st.v[P_TEMPO] + 30u;
+    nb_cc_out(102u, ik->len ? ik->len : 32u);
+    nb_cc_out(103u, bpm & 127u); nb_cc_out(104u, bpm >> 7);
+    for (v = 0; v < IKEDA_NVOICES; v++) {
+        uint64_t r = ik->rows[v];
+        nb_cc_out(105u, v);
+        for (i = 0; i < 10u; i++) { nb_cc_out(106u + i, (uint32_t)(r & 127u)); r >>= 7; }
+    }
+    nb_cc_out(117u, ik->kit); nb_cc_out(118u, ik->on ? 1u : 0u);
+    nb_cc_out(116u, 3u);
+}
+static int nb_midi(uint32_t pkt)         /* 1: preso (una nota di batteria o un CC del protocollo) */
+{
+    uint32_t st8 = pkt >> 8 & 0xFFu, ch = st8 & 15u, kind = st8 & 0xF0u, d1 = pkt >> 16 & 0x7Fu, d2 = pkt >> 24 & 0x7Fu;
+    ikeda_engine_t *ik = noctis_ikeda();
+    if (kind == 0x90u && ch == 9u && d2 && d1 >= 36u && d1 < 36u + IKEDA_NVOICES) {
+        ikeda_trigger_voice(ik, (uint8_t)(d1 - 36u), d2 > 95u ? 1u : 0u, 6000u);
+        return 1;
+    }
+    if (ch == 9u && (kind == 0x90u || kind == 0x80u))
+        return 1;                        /* (i note-off del canale 10: niente) */
+    if (kind != 0xB0u || ch != 15u || d1 < 102u || d1 > 118u)
+        return 0;
+    if (d1 == 102u) { nb_in.len = (uint8_t)(d2 ? (d2 > 32u ? 32u : d2) : 32u); nb_in.voice = 0; }
+    else if (d1 == 103u) nb_in.bpm_lo = (uint8_t)d2;
+    else if (d1 == 104u) nb_in.bpm_hi = (uint8_t)d2;
+    else if (d1 == 105u) nb_in.voice = (uint8_t)(d2 < IKEDA_NVOICES ? d2 : 0u);
+    else if (d1 >= 106u && d1 <= 115u) {
+        uint32_t i = d1 - 106u; uint64_t r = nb_in.rows[nb_in.voice];
+        r &= ~((uint64_t)0x7Fu << (7u * i)); r |= (uint64_t)d2 << (7u * i);
+        nb_in.rows[nb_in.voice] = r;
+    } else if (d1 == 116u) {
+        if (d2 == 1u) {
+            uint32_t v, bpm = nb_in.bpm_lo | (uint32_t)nb_in.bpm_hi << 7;
+            for (v = 0; v < IKEDA_NVOICES; v++) ik->rows[v] = nb_in.rows[v];
+            ik->len = nb_in.len ? nb_in.len : 32u;
+            if (bpm >= 40u && bpm <= 240u) param_set(P_TEMPO, (int32_t)(bpm - 30u));
+            if (st.v[P_IK_LVL] < 40u) param_set(P_IK_LVL, 100);
+            param_set(P_IK_ON, 1);
+        } else if (d2 == 2u) nb_dump();
+    } else if (d1 == 117u) param_set(P_IK_KIT, (int32_t)(d2 % 10u));
+    else if (d1 == 118u) param_set(P_IK_ON, d2 ? 1 : 0);
+    return 1;
+}
+
+static uint8_t ctl_port = PORT_USB;           /* (the port the MIDI being read came in on: the layout is Bluetooth's,
+                                               * the Cardputer's and a keyboard's; USB's CCs as they were, learned) */
 static void midi_in(void)
 {
     uint32_t pkt;
     int port;
     while (plat_midi_in(&pkt, &port)) {
+        if (nb_midi(pkt))
+            continue;
 #if FRS_MIDI_OUT
         uint32_t s = pkt >> 8 & 0xFFu, jumps = grid_jumps;
 #endif
         lv_cc_took = 0;
+        ctl_port = (uint8_t)port;        /* (noctis-bt 3.8: the controller's layout, Bluetooth's alone) */
         eng_midi(pkt);
+        ctl_port = PORT_USB;
         lv_midi(pkt);
 #if FRS_MIDI_OUT                         /* (MIDI's track: with the transport, as the others (cards #169, #204); All Sound
                                           * Off, any channel, its notes let go and it stops, as the others do) */
@@ -3280,6 +3461,12 @@ static void midi_in(void)
             md_xport(s, grid_jumps != jumps);
         if ((s & 0xF0u) == 0xB0u && (pkt >> 16 & 0x7Fu) == 120u)
             md_all_stop();
+#if FRS_LSEQ
+        if (s == 0xFAu || s == 0xFBu || s == 0xFCu)
+            ls_xport(s, grid_jumps != jumps);
+        if ((s & 0xF0u) == 0xB0u && (pkt >> 16 & 0x7Fu) == 120u)
+            ls_all_stop();
+#endif
 #endif
     }
 }
@@ -3292,6 +3479,87 @@ static int eng_trying(uint32_t track)    /* (the track's SEQ pages: RECORD off i
     return track == 1u ? fm.page >= PG_SEQ && fm.page <= PG_SEQ3 : fm.page == PG_BSEQ || fm.page == PG_BSEQ2 || fm.page == PG_BSEQ3;
 }
 static void eng_type_changed(void) { page_back(); }   /* (a layer's PLAYS: a page now hidden left for its first) */
+/* noctis-bt 3.8: the controller's knobs (the SMK-25's, through the Cardputer: CC 20 .. 35 on the drones' channel), a
+ * layout of their own, before any learned. Page A (CC 20 .. 27): SELECT (the track, DRUM .. MIDI along the knob's
+ * turn), PRESET and ALGO (B and C, a detent each few steps of the knob), the selected track's level, then K1 .. K4 of
+ * the page on screen (a setting of the engine where the knob is; another, a detent each few steps). Page B (CC 28 ..
+ * 35): eight of the selected track's sound (CTL_B), or of the effects with an FX page on screen. Each one turned
+ * comes on the screen as the FM-1's own knobs do */
+#define CTL_CC0 20u
+#define CTL_CCN 36u
+static uint8_t ctl_last[CTL_CCN - CTL_CC0] = {[0 ... CTL_CCN - CTL_CC0 - 1] = 0xFFu};   /* (each knob's last value,
+                                                                                   * 0xFF: none yet) */
+static int16_t ctl_acc[CTL_CCN - CTL_CC0];    /* (a relative one's steps not yet a detent) */
+static uint32_t ctl_at;                       /* (a knob of the controller turned: the screen's large value) */
+static const prm_t CTL_B[7][8] = {
+    {P_IK_LVL, P_IK_KIT, P_IK_PAT, P_IK_REV, P_IK_PROB, P_IK_CAOS, P_IK_EVOL, P_IK_RAFF},              /* DRUM */
+    {P_TIMBRE, P_MOUVEMENT, P_CHOEUR, P_PARTIELS, P_SOUFFLE, P_ESPACE, P_DR_FULL, P_RELACHE},          /* DRONE */
+    {P_GL_LEVEL, P_GL_BRIGHT, P_GL_RATIO, P_GL_PING, P_GL_VIBRATO, P_GD_MIX, P_GD_FB, P_GL_RELEASE},  /* AURA */
+    {P_BS_LEVEL, P_BS_FILTER, P_BS_RESO, P_BS_DRIVE, P_BS_GLIDE, P_BS_PUNCH, P_BS_DECAY, P_BS_SPACE},  /* BASS */
+#if FRS_LEAD
+    {P_LD_WAVE, P_LD_CUT, P_LD_RESO, P_LD_FENV, P_LD_DRIVE, P_LD_DMIX, P_LD_GLIDE, P_LD_RELEASE},      /* LEAD */
+#else
+    {NPARAM, NPARAM, NPARAM, NPARAM, NPARAM, NPARAM, NPARAM, NPARAM},
+#endif
+    {P_SWELL, P_GX_SPARK, P_TAILLE, P_DUREE, P_SHIMMER, P_FL_CUT, P_FL_RESO, P_TP_SAT},              /* FX (and MIDI) */
+};
+static void ctl_set(prm_t p, uint32_t v)  /* a setting where the knob is, on the screen as turned */
+{
+    if (p >= NPARAM || p == P_TRANSPORT)
+        return;
+    param_set((int)p, ((int32_t)v * PD[p].max + 63) / 127);
+    fm.touched = p;
+    fm.touched_enc = 0xFFu;
+    fm.touched_at = plat_ms();
+    ctl_at = fm.touched_at | 1u;
+}
+static int ctl_detents(uint32_t i, uint32_t v, int32_t step)   /* a knob as an encoder: its detents since the last */
+{
+    int32_t d = 0;
+    if (ctl_last[i] != 0xFFu) {
+        ctl_acc[i] = (int16_t)(ctl_acc[i] + (int32_t)v - (int32_t)ctl_last[i]);
+        d = ctl_acc[i] / step;
+        ctl_acc[i] = (int16_t)(ctl_acc[i] - d * step);
+    }
+    return d;
+}
+static int ctl_cc(uint32_t cc, uint32_t v)
+{
+    uint32_t i = cc - CTL_CC0, t = ik_ui.sel ? 0u : MOUT_SEL() ? 5u : st.v[P_KB] % 4u + 1u;
+    int32_t d;
+    if (cc < CTL_CC0 || cc >= CTL_CCN || ctl_port != PORT_BLE)
+        return 0;
+    if (i == 0u) {                       /* SELECT: DRUM, DRONE, AURA, BASS, LEAD, MIDI along the knob */
+        int32_t want = (int32_t)(v * (4u + FRS_LEAD + FRS_MIDI_OUT) / 128u);
+        venc[EN_SELECT] = (int8_t)(want - (int32_t)t);
+    } else if (i == 1u || i == 2u) {     /* PRESET, ALGO: a detent each 6 (B), each 3 (C) steps */
+        d = ctl_detents(i, v, i == 1u ? 6 : 3);
+        venc[i == 1u ? EN_PRESET : EN_ALGO] = (int8_t)(venc[i == 1u ? EN_PRESET : EN_ALGO] + d);
+    } else if (i == 3u) {                /* the selected track's level */
+        static const prm_t LVL[6] = {P_IK_LVL, P_MX_DRONE, P_MX_GLINT, P_MX_BASS,
+#if FRS_LEAD
+                                     P_MX_LEAD,
+#else
+                                     NPARAM,
+#endif
+                                     NPARAM};
+        ctl_set(LVL[t], v);
+    } else if (i < 8u) {                 /* K1 .. K4 of the page on screen */
+        uint32_t k = i - 4u;
+        prm_t p = page_knob(fm.page, k);
+        if (p < NPARAM)
+            ctl_set(p, v);
+        else if (p != NPARAM) {
+            d = ctl_detents(i, v, 8);
+            venc[EN_K1 + k] = (int8_t)(venc[EN_K1 + k] + d);
+        }
+    } else {                             /* page B: the track's eight, or the effects' */
+        uint32_t r = PAGES[fm.page].button == B_FX || t == 5u ? 5u : t;
+        ctl_set(CTL_B[r][i - 8u], v);
+    }
+    ctl_last[i] = (uint8_t)v;
+    return 1;
+}
 static int eng_cc(uint32_t cc, uint32_t v)
 {
     uint32_t i;
@@ -3299,6 +3567,10 @@ static int eng_cc(uint32_t cc, uint32_t v)
     if (b_held(B_GLO) && cc) {           /* GLO held: MIDI learn */
         b_used(B_GLO);
         cc_learn(cc);
+        lv_cc_took = 1;
+        return 1;
+    }
+    if (ctl_cc(cc, v)) {                 /* noctis-bt 3.8: the controller's layout */
         lv_cc_took = 1;
         return 1;
     }
@@ -3952,14 +4224,16 @@ static int play_lit(void)
     return holding_any() || keys_prev || midi;
 }
 
+/* (ik_ui declared above page_hidden) */
+
 /* the three left encoders, the performance's hands: SELECT the track, PRESETS its preset, ALGORITHM its filter (the
  * drone's TIMBRE, GLINT's BRIGHT, the bass's FILTER); OCT- held, ALGORITHM is MASTER FILTER's CUTOFF */
-#if FRS_LEAD                             /* (LEAD: its PRESET; its FILTER) */
-static uint32_t track_preset(void) { return st.lead ? P_LD_PRESET : st.glint ? P_GL_PRESET : st.bass ? P_BS_MODEL : P_DR_PRESET; }
-static uint32_t track_algo(void) { return st.lead ? P_LD_CUT : st.glint ? P_GL_BRIGHT : st.bass ? P_BS_FILTER : P_TIMBRE; }
+#if FRS_LEAD                             /* (DRUM: PATTERN & KIT; LEAD: PRESET & CUT; SHARD: PRESET & BRIGHT) */
+static uint32_t track_preset(void) { return ik_ui.sel ? P_IK_PAT : st.lead ? P_LD_PRESET : st.glint ? P_GL_PRESET : st.bass ? P_BS_MODEL : P_DR_PRESET; }
+static uint32_t track_algo(void) { return ik_ui.sel ? P_IK_KIT : st.lead ? P_LD_CUT : st.glint ? P_GL_BRIGHT : st.bass ? P_BS_FILTER : P_TIMBRE; }
 #else
-static uint32_t track_preset(void) { return st.glint ? P_GL_PRESET : st.bass ? P_BS_MODEL : P_DR_PRESET; }
-static uint32_t track_algo(void) { return st.glint ? P_GL_BRIGHT : st.bass ? P_BS_FILTER : P_TIMBRE; }
+static uint32_t track_preset(void) { return ik_ui.sel ? P_IK_PAT : st.glint ? P_GL_PRESET : st.bass ? P_BS_MODEL : P_DR_PRESET; }
+static uint32_t track_algo(void) { return ik_ui.sel ? P_IK_KIT : st.glint ? P_GL_BRIGHT : st.bass ? P_BS_FILTER : P_TIMBRE; }
 #endif
 static uint32_t macro_of(uint32_t e)
 {
@@ -3974,6 +4248,7 @@ static uint32_t macro_of(uint32_t e)
 static void track_turn(int32_t d)
 {
     uint32_t was = kb_ui(), t;
+    int was_ik = ik_ui.sel;
     int follow = !(b_held(B_OCTDN) && !b_held(B_OCTUP));
     if (rec_any() || MD_REC_ON()) {
         app_say("RECORDING", CN_REC ": OFF");
@@ -3984,26 +4259,73 @@ static void track_turn(int32_t d)
         b_used(B_OCTDN);
     }
 #if FRS_MIDI_OUT
-    {                                    /* (MIDI one past LEAD: the engine's P_KB on LEAD's meanwhile) */
-        int32_t at = (mout.sel ? (int32_t)PD[P_KB].max + 1 : (int32_t)st.v[P_KB]) + d;
-        if (at > (int32_t)PD[P_KB].max) {
-            if (st.v[P_KB] != PD[P_KB].max)
-                param_set(P_KB, PD[P_KB].max);
+    {                                    /* NOCTIS: 0=DRUM (first!), 1..max+1=DRONE..LEAD, max+2=MIDI */
+        int32_t max_kb = (int32_t)PD[P_KB].max;
+        int32_t cur = ik_ui.sel ? 0 : mout.sel ? max_kb + 2 : (int32_t)st.v[P_KB] + 1;
+        int32_t at = clamp(cur + d, 0, max_kb + 2);
+        if (at == 0) {
+            mout_select(0);
+            ik_ui.sel = 1;
+        } else if (at == max_kb + 2) {
+            if (st.v[P_KB] != (uint32_t)max_kb)
+                param_set(P_KB, max_kb);
+            ik_ui.sel = 0;
             mout_select(1);
         } else {
             mout_select(0);
-            if (at != (int32_t)st.v[P_KB])
-                param_set(P_KB, at);
+            ik_ui.sel = 0;
+            if (at - 1 != (int32_t)st.v[P_KB])
+                param_set(P_KB, at - 1);
         }
     }
 #else
-    param_set(P_KB, (int32_t)was + d);
+    {
+        int32_t max_kb = (int32_t)PD[P_KB].max;
+        int32_t cur = ik_ui.sel ? 0 : (int32_t)st.v[P_KB] + 1;
+        int32_t at = clamp(cur + d, 0, max_kb + 1);
+        if (at == 0) {
+            ik_ui.sel = 1;
+        } else {
+            ik_ui.sel = 0;
+            param_set(P_KB, at - 1);
+        }
+    }
 #endif
     fm.touched = P_KB;
     fm.touched_enc = EN_SELECT;
     fm.touched_at = plat_ms();
     t = kb_ui();
-    if (t == was || !follow || PAGES[fm.page].track == T_ANY)
+    if (!follow)
+        return;
+    if (ik_ui.sel != was_ik) {
+        uint8_t btn = PAGES[fm.page].button;
+        if (ik_ui.sel) {
+            if (btn == B_SEQ && fm.page != PG_SCCHAIN)
+                fm.page = PG_IKEDA1;
+            else if (btn == B_EDIT)
+                fm.page = PG_IKEDA_MUTE;
+            else if (btn == B_ENV)
+                fm.page = PG_IKEDA_TUNE;
+            else if (btn == B_ARP)
+                fm.page = PG_IKEDA2;
+            else
+                return;
+        } else {
+            if (fm.page == PG_IKEDA1 || fm.page == PG_IKEDA_EDIT)
+                fm.page = (uint8_t)track_page(PG_DSEQ, t);
+            else if (fm.page == PG_IKEDA_MUTE)
+                fm.page = (uint8_t)track_page(PG_DRONE, t);
+            else if (fm.page == PG_IKEDA_TUNE)
+                fm.page = (uint8_t)track_page(PG_FORME, t);
+            else if (fm.page == PG_IKEDA2)
+                fm.page = (uint8_t)track_page(PG_NOARP, t);
+            else
+                return;
+        }
+        page_back();
+        return;
+    }
+    if (t == was || PAGES[fm.page].track == T_ANY)
         return;
     fm.page = (uint8_t)track_page(fm.page, t);
     page_back();
@@ -4029,7 +4351,42 @@ static void ways_turn(uint32_t k, int32_t d)
         return;
     }
 #endif
+#if FRS_LSEQ
+    if (PAGES[fm.page].track == 3u) {    /* (the LEAD's: app/lseq.c, SEQ alone) */
+        if (way == SQT_SEQ)
+            ls_type(d > 0 ? SQT_SEQ : 0u);
+        lsq.at = plat_ms() | 1u;
+        lsq.at_i = MD_TYPE;
+        return;
+    }
+#endif
+    if (!bs && (was == SQT_SEQ || (was == SQT_ARP && way == SQT_SEQ))) {   /* noctis-bt 3.9: AURA's ARP and SEQ both
+                                          * on, its sequence through the arpeggio (sq_arp); one off, the other alone */
+        int both = sq_arps();
+        if (d > 0 && way == SQT_ARP && !both) {
+            sq_arp = 1;
+            app_say("SEQ ON", "ARP ON");
+        } else if (d > 0 && way == SQT_SEQ && was == SQT_ARP) {
+            param_set((int)tp, (int32_t)SQT_SEQ);
+            sq_arp = 1;
+            app_say("ARP ON", "SEQ ON");
+        } else if (d < 0 && both) {
+            sq_arp = 0;
+            if (way == SQT_SEQ)
+                param_set((int)tp, (int32_t)SQT_ARP);
+            app_say(way == SQT_SEQ ? "SEQ OFF" : "ARP OFF", way == SQT_SEQ ? "ARP ON" : "SEQ ON");
+        } else if (d < 0 && was == way) {
+            param_set((int)tp, 0);
+        } else {
+            return;
+        }
+        say_both();
+        st.dirty = 1;
+        return;
+    }
     if (d > 0 && was != way) {
+        if (!bs)
+            sq_arp = 0;
         param_set((int)tp, (int32_t)way);
         if (was) {
             app_say(k == K_ARP ? "ARP ON" : "SEQ ON", k == K_ARP ? "SEQ OFF" : "ARP OFF");
@@ -4079,6 +4436,17 @@ static void encoders(void)
             continue;
         if (ng.on && e == EN_SELECT)
             grid_close();
+        if (fm.page == PG_BT && (e == EN_K1 || e == EN_ALGO) && d) {   /* noctis-bt: BLUETOOTH, K1 sceglie */
+            btdev_choose(btdev_pick() + (d > 0 ? 1 : -1));
+            btd_say_pick();
+            continue;
+        }
+        if (btd.looking && e == EN_ALGO && b_held(B_OCTUP) && d) {   /* noctis-bt: il dispositivo da collegare */
+            b_used(B_OCTUP);
+            btdev_choose(btdev_pick() + (d > 0 ? 1 : -1));
+            btd_say_pick();
+            continue;
+        }
         if (e == EN_SELECT && (b = page_held()) < NB) {   /* a page button held: its pages */
             b_used(b);
             hold_undo(b);
@@ -4164,9 +4532,43 @@ static void encoders(void)
                 ways_turn((uint32_t)p, d);
                 continue;
             }
+            if (p == (int32_t)K_SQARPX) {    /* noctis-bt 3.9: PER STEP, the arpeggio's steps to each of the sequence's */
+                sq_arpx = (uint8_t)clamp((int32_t)sq_arpx + (d > 0 ? 1 : -1), 1, 4);
+                look.at = plat_ms() | 1u;
+                look.at_p = (uint32_t)p;
+                st.dirty = 1;
+                continue;
+            }
+            if (p == (int32_t)K_RECMODE) {   /* noctis-bt 3.7: REC MODE, OVERDUB or FROM ZERO (the device's) */
+                recmode = d > 0;
+                look.at = plat_ms() | 1u;
+                look.at_p = (uint32_t)p;
+                if (!fm.prefs_due)
+                    fm.prefs_due = 1;
+                continue;
+            }
+#if FRS_LSEQ
+            if (p >= (int32_t)K_LS0 && p < (int32_t)K_LSN) {   /* the LEAD's SEQ (app/lseq.c) */
+                ls_turn((uint32_t)p - K_LS0, d, accel(e, d));
+                continue;
+            }
+#endif
             if (p == (int32_t)K_IDLE) {      /* IDLE TIME (turned OFF too: slate), kept as SCREENSAVER is */
                 saver.min = (uint8_t)clamp((int32_t)saver.min + accel(e, d), 1, 60);
                 saver.min_at = plat_ms() | 1u;
+                if (!fm.prefs_due)
+                    fm.prefs_due = 1;
+                continue;
+            }
+            if (p == (int32_t)K_STYLE || p == (int32_t)K_ZOOM || p == (int32_t)K_VIEW) {   /* noctis-bt: DISPLAY */
+                if (p == (int32_t)K_STYLE)
+                    look.style = (uint8_t)clamp((int32_t)look.style + (d > 0 ? 1 : -1), 0, (int32_t)LOOK_NSTYLE - 1);
+                else if (p == (int32_t)K_VIEW)
+                    look.page_view = d > 0;
+                else
+                    look.zoom_off = d < 0;
+                look.at = plat_ms() | 1u;
+                look.at_p = (uint32_t)p;
                 if (!fm.prefs_due)
                     fm.prefs_due = 1;
                 continue;
@@ -4195,6 +4597,103 @@ static void encoders(void)
                 continue;
             }
 #endif
+            if (p >= (int32_t)K_KEYLEDS && p <= (int32_t)K_LED_DRUM) {
+                if (p == (int32_t)K_KEYLEDS)
+                    ik_ui.leds_mode = (uint8_t)clamp((int32_t)ik_ui.leds_mode + d, 0, 2);
+                else if (p == (int32_t)K_LED_SCL)
+                    ik_ui.scale_lvl = (uint8_t)clamp((int32_t)ik_ui.scale_lvl + d, 0, 3);
+                else if (p == (int32_t)K_LED_NOTE)
+                    ik_ui.note_lvl = (uint8_t)clamp((int32_t)ik_ui.note_lvl + d, 0, 3);
+                else
+                    ik_ui.drum_lvl = (uint8_t)clamp((int32_t)ik_ui.drum_lvl + d, 0, 3);
+                ik_ui.at = plat_ms() | 1u;
+                ik_ui.at_p = (prm_t)p;
+                continue;
+            }
+            if (p == (int32_t)K_IK_MALL || p == (int32_t)K_IK_MTOG) {
+                ikeda_engine_t *ik = noctis_ikeda();
+                ik_ui.at = plat_ms() | 1u;
+                ik_ui.at_p = (prm_t)p;
+                if (p == (int32_t)K_IK_MALL) {
+                    /* Count active voices 1..12 and step smoothly up/down to build or strip the beat live! */
+                    int32_t active = 0, vi;
+                    for (vi = 0; vi < IKEDA_NVOICES; vi++)
+                        if (!(ik->mute_mask & (1u << vi)))
+                            active++;
+                    active = clamp(active + d, 1, IKEDA_NVOICES);
+                    ik->mute_mask = (uint16_t)(0x0FFFu & ~((1u << (uint32_t)active) - 1u));
+                } else {
+                    if (d > 0)
+                        ik->mute_mask &= (uint16_t)~(1u << (ik_ui.voice % IKEDA_NVOICES));
+                    else if (d < 0)
+                        ik->mute_mask |= (uint16_t)(1u << (ik_ui.voice % IKEDA_NVOICES));
+                }
+                continue;
+            }
+            if (p >= (int32_t)K_IK_TUNE && p <= (int32_t)K_IK_TRST) {
+                ikeda_engine_t *ik = noctis_ikeda();
+                ik_ui.at = plat_ms() | 1u;
+                ik_ui.at_p = (prm_t)p;
+                if (p == (int32_t)K_IK_TUNE) {
+                    ik->v_tune[ik_ui.voice] = (int8_t)clamp((int32_t)ik->v_tune[ik_ui.voice] + d, -12, 12);
+                    ikeda_trigger_voice(ik, ik_ui.voice, 0, 6000u);
+                } else if (p == (int32_t)K_IK_DECAY) {
+                    ik->v_decay[ik_ui.voice] = (uint8_t)clamp((int32_t)ik->v_decay[ik_ui.voice] + d * 5, 25, 200);
+                    ikeda_trigger_voice(ik, ik_ui.voice, 0, 6000u);
+                } else {
+                    if (d > 0) {
+                        uint32_t vi;
+                        for (vi = 0; vi < IKEDA_NVOICES; vi++) {
+                            ik->v_tune[vi] = 0;
+                            ik->v_decay[vi] = 100u;
+                        }
+                        app_say("DRUM TUNE", "RESET ALL");
+                    } else if (d < 0) {
+                        ik->v_tune[ik_ui.voice] = 0;
+                        ik->v_decay[ik_ui.voice] = 100u;
+                        app_say("DRUM TUNE", "RESET VOICE");
+                    }
+                    ikeda_trigger_voice(ik, ik_ui.voice, 0, 6000u);
+                }
+                continue;
+            }
+            if (p >= (int32_t)K_IK_VOICE && p <= (int32_t)K_IK_ACT) {
+                ikeda_engine_t *ik = noctis_ikeda();
+                ik_ui.at = plat_ms() | 1u;
+                ik_ui.at_p = (prm_t)p;
+                if (p == (int32_t)K_IK_VOICE) {
+                    ik_ui.voice = (uint8_t)clamp((int32_t)ik_ui.voice + d, 0, IKEDA_NVOICES - 1);
+                    ikeda_trigger_voice(ik, ik_ui.voice, 0, 6000u);
+                } else if (p == (int32_t)K_IK_STEP) {
+                    ik_ui.step = (uint8_t)clamp((int32_t)ik_ui.step + d, 0, 31);
+                } else if (p == (int32_t)K_IK_HIT) {
+                    uint32_t sh = (uint32_t)ik_ui.step * 2u;
+                    int32_t cur = (int32_t)((ik->rows[ik_ui.voice] >> sh) & 3u);
+                    int32_t nv = clamp(cur + d, 0, 2);
+                    ik->rows[ik_ui.voice] = (ik->rows[ik_ui.voice] & ~((uint64_t)3u << sh)) | ((uint64_t)(uint32_t)nv << sh);
+                    if (nv > 0)
+                        ikeda_trigger_voice(ik, ik_ui.voice, (uint8_t)nv, 6000u);
+                } else if (p == (int32_t)K_IK_ACT) {
+                    if (d > 0) {
+                        ikeda_generate(ik);
+                        ik_ui.act = 3u;
+                        app_say("DRUM", "RANDOMIZED");
+                    } else if (d < 0) {
+                        if (ik_ui.act == 1u) {
+                            uint32_t vi;
+                            for (vi = 0; vi < IKEDA_NVOICES; vi++)
+                                ik->rows[vi] = 0u;
+                            ik_ui.act = 2u;
+                            app_say("DRUM", "CLEARED ALL");
+                        } else {
+                            ik->rows[ik_ui.voice] = 0u;
+                            ik_ui.act = 1u;
+                            app_say("DRUM", "CLEARED ROW");
+                        }
+                    }
+                }
+                continue;
+            }
             if (p >= (int32_t)K_LINK && p <= (int32_t)K_LK0 + 3) {   /* TRACKS LINK's (card #212) */
                 link_turn((uint32_t)p, d > 0);
                 continue;
@@ -4210,6 +4709,14 @@ static void encoders(void)
                 continue;
             if (p == P_TEMPO && ext_bpm())   /* TEMPO (EXT): the MIDI clock's, nothing to turn */
                 continue;
+        }
+        if (p == P_IK_PAT && st.v[P_IK_PAT] >= IKEDA_NPATS && d > 0) {
+            ikeda_generate(noctis_ikeda());
+            fm.touched = P_IK_PAT;
+            fm.touched_enc = (uint8_t)e;
+            fm.touched_at = plat_ms();
+            app_say("DRUM", "NEW RANDOM");
+            continue;
         }
 #if FRS_LEAD
         if ((fm.page == PG_MIXER || (fm.page == PG_NUAGE3 && e == EN_K4)) && b_held(B_OCTDN) && !b_held(B_OCTUP) &&
@@ -4255,7 +4762,9 @@ static void encoders(void)
             continue;
         if (ng.on && p != (int32_t)ng.p)
             grid_close();
-        if (list_param((uint32_t)p) &&
+        if (list_param((uint32_t)p) && PD[p].fmt == F_LTGT &&   /* noctis-bt: niente elenco a tendina per preset e pattern
+                                                                  * (si gira come ogni manopola, il nome in grande in
+                                                                  * alto); solo le destinazioni degli LFO lo tengono */
             (!test_no_grid || (b_held(B_OCTDN) && !b_held(B_OCTUP) && list_track((uint32_t)p) >= 0))) {
             fm.touched = (prm_t)p;
             fm.touched_enc = (uint8_t)e;
@@ -4302,7 +4811,12 @@ static void track_clear(void)
         return;
     }
 #endif
-#if FRS_LEAD
+#if FRS_LSEQ
+    if (st.lead) {                       /* (the LEAD's: app/lseq.c) */
+        app_say("LEAD SEQUENCE", ls_clear() ? "CLEARED" : "EMPTY");
+        return;
+    }
+#elif FRS_LEAD
     if (st.lead)                         /* (LEAD: no sequence) */
         return;
 #endif
@@ -4320,6 +4834,23 @@ static void rec_tap(void)
 {
     uint32_t layer = st.v[P_KB];         /* (before: RECORD moves the keys, rec_keys) */
     int was = rec_any(), r;
+    if ((ik_ui.sel || fm.page == PG_IKEDA1 || fm.page == PG_IKEDA_EDIT || fm.page == PG_IKEDA2) && !was) {
+        ik_ui.rec = (uint8_t)((ik_ui.rec + 1u) % 3u);
+        if (ik_ui.rec) {
+            fm.logo = 0;
+            fm.help = 0;
+            fm.page = PG_IKEDA_EDIT;
+            if (ik_ui.rec == 1u && !st.v[P_IK_ON])
+                param_set(P_IK_ON, 1);
+        }
+        app_say("DRUM REC", ik_ui.rec == 1u ? "LIVE OVERDUB" : ik_ui.rec == 2u ? "STEP WRITE" : "OFF");
+        return;
+    }
+    if (ik_ui.rec) {
+        ik_ui.rec = 0;
+        app_say("DRUM REC", "OFF");
+        return;
+    }
 #if FRS_MIDI_OUT
     if (MOUT_SEL() && !was) {            /* MIDI: its own sequence's take, OFF, LIVE, STEP (card #169: md_rec_tap), its
                                           * SEQ II shown */
@@ -4328,12 +4859,31 @@ static void rec_tap(void)
             fm.logo = 0;
             fm.help = 0;
             fm.page = PG_MSEQ2;
+            if (recmode && md[MD_REC] == 2u) {   /* (REC MODE FROM ZERO: the take on empty steps, UNDO TAKE has them) */
+                memset(mseq, SQ_REST, sizeof mseq);
+                md_view();
+                st.dirty = 1;
+            }
         }
-        app_say("RECORD", md[MD_REC] == 2u ? "LIVE" : md[MD_REC] == 1u ? "STEP" : "OFF");
+        app_say(recmode && md[MD_REC] == 2u ? "RECORD FROM ZERO" : "RECORD",
+                md[MD_REC] == 2u ? "LIVE" : md[MD_REC] == 1u ? "STEP" : "OFF");
         return;
     }
 #endif
-#if FRS_LEAD
+#if FRS_LSEQ
+    if (st.lead && !was) {               /* noctis-bt 3.7: the LEAD's own sequence's take, OFF, LIVE, STEP (app/lseq.c),
+                                          * its SEQ II shown; begun, it plays */
+        ls_rec_tap(recmode);
+        if (ls_rec()) {
+            fm.logo = 0;
+            fm.help = 0;
+            fm.page = PG_LSEQ2;
+        }
+        app_say(recmode && ls_rec() == 2u ? "LEAD FROM ZERO" : "LEAD RECORD",
+                ls_rec() == 2u ? "LIVE" : ls_rec() == 1u ? "STEP" : "OFF");
+        return;
+    }
+#elif FRS_LEAD
     if (st.lead && !was) {               /* (LEAD: played, never recorded: no sequence; a take under way: REC ends it) */
         app_say(CN_REC, MOUT_SEL() ? "NOT FOR MIDI" : "NOT FOR LEAD");
         return;
@@ -4345,6 +4895,9 @@ static void rec_tap(void)
         fm.logo = 0;
         fm.help = 0;
         fm.page = r == 3 ? PG_DSEQ2 : r == 2 ? PG_BSEQ2 : PG_SEQ2;
+        if (recmode && eng_take_fresh(layer))   /* noctis-bt 3.7: REC MODE FROM ZERO, the steps emptied (UNDO TAKE has
+                                                 * them) */
+            app_say("RECORD FROM ZERO", r == 3 ? "DRONE" : r == 2 ? "BASS" : "AURA");
     }
 }
 
@@ -4364,6 +4917,10 @@ static void play_tap(void)
         grid_top(0);
 #if FRS_MIDI_OUT
         md_all_stop();                   /* (MIDI's arpeggio and sequence too: card #169) */
+#endif
+#if FRS_LSEQ
+        ls_rec_off();                    /* (the LEAD's: app/lseq.c) */
+        ls_all_stop();
 #endif
         lv_op(LV_RELEASE, 0, 0);
         app_say("RELEASE ALL", rst_valid ? "HOLD " CN_PLAY ": RESTORE" : "");
@@ -4388,19 +4945,40 @@ static void play_tap(void)
         int eng_seq = st.v[P_SQ_TYPE] == SQT_SEQ || st.v[P_BQ_ON] == SQT_SEQ || st.v[P_DQ_ON];
         int eng_ran = (st.v[P_SQ_TYPE] == SQT_SEQ && sq.run) || (st.v[P_BQ_ON] == SQT_SEQ && bq.run) ||
                       (st.v[P_DQ_ON] && dq.run);
-        if (md[MD_TYPE] == SQT_SEQ) {    /* MIDI's sequence with the others (card #169): playing, stopped with them (none
-                                          * playing: it alone); stopped, from the top with them */
-            if (msq.run) {
-                md_rec_off();
-                md_stop();
+        {                                /* MIDI's sequence (card #169) and the LEAD's (noctis-bt 3.7) with the others:
+                                          * playing, stopped with them (none of theirs playing: they alone); stopped,
+                                          * from the top with them */
+            int mrun = md[MD_TYPE] == SQT_SEQ && msq.run;
+#if FRS_LSEQ
+            int lrun = ls_on() && lsq.run;
+#else
+            int lrun = 0;
+#endif
+            if (mrun || lrun) {
+                if (mrun) {
+                    md_rec_off();
+                    md_stop();
+                }
+#if FRS_LSEQ
+                if (lrun) {
+                    ls_rec_off();
+                    ls_stop();
+                }
+#endif
                 if (!eng_ran) {
                     app_say("SEQUENCE", "STOPPED");
                     return;
                 }
             } else if (!eng_ran) {
-                md_begin(1);
+                if (md[MD_TYPE] == SQT_SEQ)
+                    md_begin(1);
+#if FRS_LSEQ
+                if (ls_on())
+                    ls_begin(1);
+#endif
             }
-        } else if (md[MD_TYPE] == SQT_ARP && marp.n && !eng_seq) {   /* (its arpeggio waits, or plays on: GLINT's way) */
+        }
+        if (md[MD_TYPE] == SQT_ARP && marp.n && !eng_seq) {   /* (its arpeggio waits, or plays on: GLINT's way) */
             arp_wait(&marp, !marp.paused);
         }
 #endif
@@ -4422,6 +5000,10 @@ static void play_hold(void)
 #if FRS_MIDI_OUT
     md_rec_off();                        /* (MIDI's arpeggio and sequence let go: card #169) */
     md_all_stop();
+#endif
+#if FRS_LSEQ
+    ls_rec_off();                        /* (the LEAD's) */
+    ls_all_stop();
 #endif
     eng_release_all(&sc);
     lv_op(LV_RELEASE_ALL, 0, 0);
@@ -4987,7 +5569,14 @@ static void buttons(uint32_t btn)
     for (k = 0; k < NB; k++) {
         if (!(down >> k & 1u))
             continue;
-        if (k == B_OCTDN)
+        if (k == B_SAVE && fm.page == PG_BT && !(btn >> B_REC & 1u)) {   /* noctis-bt: BLUETOOTH, SAVE collega o lascia */
+            int ev;
+            b_used(B_SAVE);
+            ev = btdev_save();
+            app_say(ev == BTDEV_CONNECTING ? "BT COLLEGO" : "BT", ev == BTDEV_CONNECTING ? btdev_name() : btdev_word(ev));
+            continue;
+        }
+        if (k == B_OCTDN || k == B_OCTUP)
             pv.oct = fm.octave;          /* (to undo, should it be a hand) */
         if (ng.on && (k == B_OCTDN || k == B_OCTUP)) {   /* the grid's pages, the octave as it is */
             grid_page(k == B_OCTUP ? 1 : -1);
@@ -5009,6 +5598,10 @@ static void buttons(uint32_t btn)
                 fm.oct_at = plat_ms() | 1u;   /* (large a moment, ui.c; undone as a hand: not shown) */
                 fm.oct_v = fm.octave;
             }
+        } else if (k == B_REC && (btn >> B_OCTUP & 1u) && !(btn >> B_OCTDN & 1u)) {   /* noctis-bt: OCT+ e REC, Bluetooth */
+            b_used(B_OCTUP);
+            b_used(B_REC);
+            btd_button();
         } else if (k == B_REC && (btn >> B_SAVE & 1u)) {   /* SAVE held, REC: STORE (SCENES' slot, else the scene's) */
             b_used(B_SAVE);
             b_used(B_REC);
@@ -5039,8 +5632,53 @@ static void buttons(uint32_t btn)
             md_rec_off();                /* (MIDI's too: card #169) */
             md_all_stop();
 #endif
+#if FRS_LSEQ
+            ls_rec_off();
+            ls_all_stop();
+#endif
             lv_op(FST_CUT, 0, 0);
             app_say("CUT", "ALL SOUND");
+        } else if (k == B_PLAY && (btn >> B_OCTUP & 1u) && !(btn >> B_OCTDN & 1u)) {   /* NOCTIS: OCT+ + PLAY silences ONLY active track's held/latched notes */
+            fm.octave = pv.oct;
+            fm.oct_at = 0;
+            b_used(B_OCTUP);
+            b_used(B_PLAY);
+            if (ik_ui.sel) {
+                param_set(P_IK_ON, 0);
+                app_say("DRUM", "STOPPED");
+            } else if (kb_ui() == 0u) {
+                release_drones();
+                dseq_stop();
+                app_say("DRONE", "NOTES OFF");
+            } else if (kb_ui() == 1u) {
+                midi_glints_off();
+                gl_off(-1);
+                arp.n = arp.pn = arp.gap = 0;
+                arp.dirty = arp.paused = 0;
+                seq_note_off();
+                sq.run = 0;
+                app_say("AURA", "NOTES OFF");
+            } else if (kb_ui() == 2u) {
+                uint32_t ki;
+                bass_stop();
+                mb_n = 0;
+                barp.n = barp.pn = barp.gap = 0;
+                barp.dirty = barp.paused = 0;
+                bseq_stop();
+                for (ki = 0; ki < FRS_NKEYS; ki++)
+                    if (key[ki].kind == K_BASS || key[ki].kind == K_BSEQ)
+                        key[ki].kind = K_NONE;
+                app_say("BASS", "NOTES OFF");
+            } else {
+#if FRS_LEAD
+                midi_lead_up(-1);
+#endif
+#if FRS_MIDI_OUT
+                if (mout.sel)
+                    md_all_stop();
+#endif
+                app_say(mout.sel ? "MIDI" : "LEAD", "NOTES OFF");
+            }
         } else if (k == B_EDIT && (btn >> B_OCTDN & 1u) && !(btn >> B_OCTUP & 1u)) {   /* OCT- held, EDIT: COMPARE,
                                                                                        * the scene as saved, while EDIT
                                                                                        * stays down (OCT- a hand, its
@@ -5094,7 +5732,8 @@ static void holds(void)
                 memcpy(arp_was.prs, a->prs, sizeof arp_was.prs);
                 arp_was.n = a->n;
                 arp_keep_held(a);
-            } else if (st.v[tp] != SQT_ARP) {   /* (what it was, for hold_undo) */
+            } else if (st.v[tp] != SQT_ARP && (bs || !sq_arps())) {   /* (what it was, for hold_undo; SEQ through ARP:
+                                                                     * ARP on already) */
                 arp_was.typed = 1;
                 arp_was.type = st.v[tp];
                 arp_was.run = bs ? bq.run : sq.run;
@@ -5257,6 +5896,9 @@ static void lead_keys_down(uint32_t k, int note, uint32_t vel, int single)
     md_lead_notes(note, single, &c);
     eng_key_down(k, c.n[0], vel, single);
     lv_key(k, c.n[0], vel, single);
+#if FRS_LSEQ
+    ls_key_down(k, c.n[0], vel);         /* (the LEAD recording: into its sequence, app/lseq.c) */
+#endif
     for (i = 1; i < c.k; i++) {
         while (j < LVK_N && (lvk_by[j] || (outer_ids >> (NKEYS + j) & 1u)))
             j++;
@@ -5270,6 +5912,9 @@ static void lead_keys_down(uint32_t k, int note, uint32_t vel, int single)
 static void lead_keys_up(uint32_t k)     /* key k let go: its chord's other notes with it */
 {
     uint32_t j;
+#if FRS_LSEQ
+    ls_key_up(k);                        /* (a LIVE take's key: its note laid down) */
+#endif
     for (j = 0; j < LVK_N; j++)
         if (lvk_by[j] == k + 1u) {
             lvk_by[j] = 0;
@@ -5294,6 +5939,18 @@ static uint32_t lead_ids(void)           /* (the numbers its chords hold: keys_o
     return b;
 }
 #endif
+
+static int32_t black_of(uint32_t k)      /* 0..10 for black keys on the 27-key FM-1 keyboard, -1 for white keys */
+{
+    uint32_t i;
+    int32_t b = 0;
+    if (white_of(k) >= 0)
+        return -1;
+    for (i = 0; i < k; i++)
+        if (white_of(i) < 0)
+            b++;
+    return b;
+}
 
 static void key_down(uint32_t k, uint32_t vel)
 {
@@ -5320,6 +5977,50 @@ static void key_down(uint32_t k, uint32_t vel)
     }
     if (b_held(B_SEL))                   /* (SEL with a key: no HARMONY on its release, whatever the keys play) */
         b_used(B_SEL);
+    if (ik_ui.sel || ik_ui.rec) {        /* NOCTIS DRUM: on DRUM MUTE page keys 1-12 toggle MUTE/UNMUTE; else play & record! */
+        ikeda_engine_t *ik = noctis_ikeda();
+        uint8_t v = (uint8_t)(k % IKEDA_NVOICES);
+        if (fm.page == PG_IKEDA_MUTE && !ik_ui.rec) {
+            int32_t w = white_of(k);     /* White keys 1..12: toggle individual voices */
+            int32_t bk = black_of(k);    /* Black keys 1..8: recall Mute Group (hold REC + black key to SAVE!) */
+            if (w >= 0 && w < IKEDA_NVOICES) {
+                ik_ui.voice = (uint8_t)w;
+                ik->mute_mask ^= (uint16_t)(1u << (uint32_t)w);
+            } else if (bk >= 0 && bk < 8) {
+                char msg[16];
+                msg[0] = 'G';
+                msg[1] = (char)('1' + bk);
+                msg[2] = ' ';
+                msg[3] = 0;
+                if (b_held(B_REC)) {
+                    b_used(B_REC);
+                    ik->mute_grp[bk] = ik->mute_mask;
+                    text_cat(msg, "SAVED");
+                    app_say("MUTE GRP", msg);
+                } else {
+                    ik->mute_mask = ik->mute_grp[bk];
+                    text_cat(msg, "LOADED");
+                    app_say("MUTE GRP", msg);
+                }
+            }
+            key_begin(k);
+            key[k].kind = K_NONE;
+            return;
+        }
+        uint8_t acc = vel > 95u ? 2u : 1u;
+        ik_ui.voice = v;
+        ikeda_trigger_voice(ik, v, vel > 95u ? 1u : 0u, 6000u);
+        if (ik_ui.rec) {
+            uint8_t target_step = (ik_ui.rec == 1u) ? (uint8_t)(ik->step & 31u) : (uint8_t)(ik_ui.step & 31u);
+            uint32_t sh = (uint32_t)target_step * 2u;
+            ik->rows[v] = (ik->rows[v] & ~((uint64_t)3u << sh)) | ((uint64_t)acc << sh);
+            if (ik_ui.rec == 2u)
+                ik_ui.step = (uint8_t)((ik_ui.step + 1u) & 31u);
+        }
+        key_begin(k);
+        key[k].kind = K_NONE;
+        return;
+    }
 #if FRS_MIDI_OUT
     if (mout.sel) {                      /* MIDI: out to the computer, nothing here (nothing to LIVE either) */
         mout_key_down(k, 53 + (int)k + 12 * fm.octave, vel, b_held(B_SEL));   /* (SEL held: a single note) */
@@ -5506,6 +6207,19 @@ static int32_t note_key(int g, int shift)
     return near;
 }
 
+static void led_mark_note(uint32_t *mask, int note)
+{
+    int lo = 53 + 12 * fm.octave, hi = lo + (int)NKEYS - 1;
+    if (note < 0)
+        return;
+    while (note < lo)
+        note += 12;
+    while (note > hi)
+        note -= 12;
+    if (note >= lo && note <= hi)
+        *mask |= 1u << (uint32_t)(note - lo);
+}
+
 static void keys_lights(uint32_t *bright, uint32_t *dim)
 {
     uint32_t k;
@@ -5523,6 +6237,69 @@ static void keys_lights(uint32_t *bright, uint32_t *dim)
         }
         return;
     }
+    if (ik_ui.sel || ik_ui.rec) {        /* NOCTIS DRUM LEDs: on DRUM MUTE show unmuted keys; else 12 drum keys dim + active hits bright! */
+        ikeda_engine_t *ik = noctis_ikeda();
+        uint32_t v;
+        if (fm.page == PG_IKEDA_MUTE) {
+            for (k = 0; k < NKEYS; k++) {
+                int32_t w = white_of(k);
+                int32_t bk = black_of(k);
+                if (w >= 0 && w < IKEDA_NVOICES && !(ik->mute_mask & (1u << (uint32_t)w))) {
+                    *dim |= 1u << k;
+                    if (ik->v[w].active)
+                        *bright |= 1u << k;
+                } else if (bk >= 0 && bk < 8) {
+                    if (ik->mute_grp[bk] == ik->mute_mask)
+                        *bright |= 1u << k;
+                    else
+                        *dim |= 1u << k;
+                }
+            }
+        } else {
+            *dim = 0xFFFu;
+            for (v = 0; v < IKEDA_NVOICES; v++)
+                if (ik->v[v].active)
+                    *bright |= 1u << v;
+        }
+        *bright |= keys_prev;
+        return;
+    }
+    if (ik_ui.leds_mode > 0u) {          /* NOCTIS HARMONY / DRONE+BS: fundamental root only for DRONE/chords & ARP! */
+        frasil_view_t dv[FR_NV];
+        bass_view_t bv;
+        uint32_t vi;
+        int drone_root = 128;
+        for (k = 0; k < NKEYS; k++) {
+            int n = 53 + (int)k + 12 * fm.octave;
+            if (bits != 0xFFFu && in_scale(n, st.v[P_ROOT] % 12, bits))
+                *dim |= 1u << k;
+            if (bit_get(lit, n) && n < drone_root)
+                drone_root = n;
+        }
+        frasil_view(dv);                 /* Lowest active DRONE voice = chord/drone fundamental root */
+        for (vi = 0; vi < FR_NV; vi++)
+            if (dv[vi].note >= 0 && (dv[vi].gate || dv[vi].level > 0.08f) && dv[vi].note < drone_root)
+                drone_root = dv[vi].note;
+        if (drone_root < 128)
+            led_mark_note(bright, drone_root);
+        frasil_bass_view(&bv);           /* Live BASS fundamental */
+        if (bv.note >= 0 && (bv.gate || bv.level > 0.08f))
+            led_mark_note(bright, bv.note);
+        if (ik_ui.leds_mode == 1u) {     /* HARMONY: also SHARD root (lowest arp note or current seq note) */
+            if (st.v[P_SQ_TYPE] == SQT_ARP && arp.pn > 0u) {
+                int aroot = 128;
+                for (vi = 0; vi < arp.pn; vi++)
+                    if (arp.play[vi] < aroot)
+                        aroot = arp.play[vi];
+                if (aroot < 128)
+                    led_mark_note(bright, aroot);
+            } else if (sq.sounding >= 0) {
+                led_mark_note(bright, sq.sounding);
+            }
+        }
+        *bright |= keys_prev;
+        return;
+    }
     if (st.glint && st.v[P_SQ_TYPE] == SQT_SEQ) {   /* the sequencer: the note sounding bright, the scale's dim */
         int32_t kk;
         for (k = 0; k < NKEYS; k++)
@@ -5533,15 +6310,17 @@ static void keys_lights(uint32_t *bright, uint32_t *dim)
         *bright |= keys_prev;
         return;
     }
-    if ((st.glint && st.v[P_SQ_TYPE] == SQT_ARP) || (st.bass && st.v[P_BQ_ON] == SQT_ARP)) {   /* the layer's arpeggio: its
-                                                     * notes dim, the one playing bright */
+    if ((st.glint && st.v[P_SQ_TYPE] == SQT_ARP) || (st.bass && st.v[P_BQ_ON] == SQT_ARP)) {   /* ARP: scale dim, fundamental root bright */
         const arp_t *a = st.bass ? &barp : &arp;
-        int32_t kk, sh = 0;              /* (its notes are kept without OCTAVE) */
+        int aroot = 128;
+        for (k = 0; k < NKEYS; k++)
+            if (bits != 0xFFFu && in_scale(53 + (int)k + 12 * fm.octave, st.v[P_ROOT] % 12, bits))
+                *dim |= 1u << k;
         for (k = 0; k < a->pn; k++)
-            if ((kk = note_key(a->play[k], sh)) >= 0)
-                *dim |= 1u << kk;
-        if (a->sounding >= 0 && (kk = note_key(a->src, sh)) >= 0)
-            *bright |= 1u << kk;
+            if (a->play[k] < aroot)
+                aroot = a->play[k];
+        if (aroot < 128)
+            led_mark_note(bright, aroot);
         *bright |= keys_prev;
         return;
     }
@@ -5564,12 +6343,23 @@ static void keys_lights(uint32_t *bright, uint32_t *dim)
         return;
     }
 #endif
-    for (k = 0; k < NKEYS; k++) {
-        int n = 53 + (int)k + 12 * fm.octave;
-        if (bit_get(lit, n))
-            *bright |= 1u << k;
-        if (bits != 0xFFFu && in_scale(n, st.v[P_ROOT] % 12, bits))
-            *dim |= 1u << k;
+    {
+        frasil_view_t dv[FR_NV];
+        uint32_t vi;
+        int drone_root = 128;
+        frasil_view(dv);                 /* DRONE / chords: light ONLY the fundamental root! */
+        for (vi = 0; vi < FR_NV; vi++)
+            if (dv[vi].note >= 0 && (dv[vi].gate || dv[vi].level > 0.08f) && dv[vi].note < drone_root)
+                drone_root = dv[vi].note;
+        for (k = 0; k < NKEYS; k++) {
+            int n = 53 + (int)k + 12 * fm.octave;
+            if (bit_get(lit, n) && n < drone_root)
+                drone_root = n;
+            if (bits != 0xFFFu && in_scale(n, st.v[P_ROOT] % 12, bits))
+                *dim |= 1u << k;
+        }
+        if (drone_root < 128)
+            led_mark_note(bright, drone_root);
     }
     *bright |= keys_prev;
 }
@@ -5603,6 +6393,11 @@ static void input(void)
     smk_wheels();
 #endif
     eng_steps();                         /* (the engine's millisecond, around the MIDI) */
+    if (noctis_chain_req > 1u) {         /* NOCTIS Scene Chain: play saved scenes one after another with MORPH */
+        uint8_t span = noctis_chain_req;
+        noctis_chain_req = 0;
+        scene_go((uint32_t)((fm.scene + 1u) % span));
+    }
 #if LD_CH_PAGE
     ldch_chord_sync();                   /* (the LEAD's KEYS on CHORD: its MIDI notes' chords, card #228) */
 #endif
@@ -5612,9 +6407,15 @@ static void input(void)
                                                    * octave back) */
         mout_select(0);
     md_pass();                           /* MIDI's arpeggio, sequence and CLOCK OUT on the grid (card #169) */
+#if FRS_LSEQ
+    ls_pass();                           /* (the LEAD's sequence: app/lseq.c) */
+#endif
     mout_ret_run();                      /* RETURN's level, gliding */
     rin_run();                           /* ... and whether it comes (MIXER's fifth fader: card #172) */
     if (MD_REC_ON() && !test_rec_anywhere && PAGES[fm.page].button != B_SEQ && PAGES[fm.page].button != B_ARP) {
+#if FRS_LSEQ
+        ls_rec_off();                    /* (the LEAD's too) */
+#endif
         md_rec_off();                    /* (MIDI's take, as the others': its pages left, it ends) */
         app_say("RECORD OFF", "");
     }
@@ -5754,7 +6555,16 @@ static void input(void)
         lights_set(lb, mb & ~lb, gb & ~(lb | mb), kb, 0, (1u << 1 | 1u << 3 | 1u << 5) & ~kb);
         return;
     }
-    lights_set(lb, mb & ~lb, gb & ~(lb | mb), kb, kd, 0);
+    {
+        uint32_t k_max = 0u, k_mid = 0u, k_low = 0u;
+        uint8_t n_lvl = (ik_ui.sel || ik_ui.rec) ? ik_ui.drum_lvl : ik_ui.note_lvl;
+        uint8_t s_lvl = ik_ui.scale_lvl;
+        if (s_lvl == 3u) k_max |= kd; else if (s_lvl == 2u) k_mid |= kd; else if (s_lvl == 1u) k_low |= kd;
+        if (n_lvl == 3u) k_max |= kb; else if (n_lvl == 2u) k_mid |= kb; else if (n_lvl == 1u) k_low |= kb;
+        k_mid &= ~k_max;
+        k_low &= ~(k_max | k_mid);
+        lights_set(lb, mb & ~lb, gb & ~(lb | mb), k_max, k_low, k_mid);
+    }
 }
 
 void app_input_only(void)
@@ -6007,9 +6817,9 @@ static void pf_battery(void)             /* 12 BATTERY: the reading (16383 none)
 {
     uint8_t b[6];
     b[0] = 12u;
-    pf_two(b + 1, batt.raw < 0 ? 16383u : (uint32_t)batt.raw);
-    pf_two(b + 3, (uint32_t)(batt.mv16 / 16));
-    b[5] = batt.pct < 0 ? 127u : (uint8_t)batt.pct;
+    pf_two(b + 1, nbatt.raw < 0 ? 16383u : (uint32_t)nbatt.raw);
+    pf_two(b + 3, (uint32_t)(nbatt.mv16 / 16));
+    b[5] = nbatt.pct < 0 ? 127u : (uint8_t)nbatt.pct;
     if (pf_send(b, 6u))
         return;
 #ifdef PLAT_HOST
@@ -6935,6 +7745,7 @@ void app_frame(void)
     static uint32_t last_ms;
 #endif
     input();
+    btd_tick();
     load_watch();
     batt_tick();
     saver_tick();
@@ -7224,7 +8035,7 @@ int app_expect(const char *what, int *got)
                                               * there (of CL_W), the rest the track's (-1: the row not the line: the
                                               * saver, the logo); cpucol the fill's colour, 0 slate, 1 yellow, 2 red
                                               * (-1: none, or not the line) */
-        static const uint16_t FC[3] = {C_SLATE, C_BATT_LOW, C_RED};
+        const uint16_t FC[3] = {C_SLATE, C_BATT_LOW, C_RED};
         const uint16_t *r = &fb[CL_Y * 240 + CL_X];
         int32_t n = 0, z, x;
         for (z = 0; z < 3 && swap16(r[0]) != FC[z]; z++)
@@ -7516,11 +8327,11 @@ int app_expect(const char *what, int *got)
         *got = hdr.dark;
     else if (!strcmp(what, "battpct"))   /* the header's battery: its level drawn (-1 none), its colour (0 green, 1
                                           * yellow, 2 red), the millivolts smoothed */
-        *got = batt.pct;
+        *got = nbatt.pct;
     else if (!strcmp(what, "battzone"))
-        *got = batt.zone;
+        *got = nbatt.zone;
     else if (!strcmp(what, "battmv"))
-        *got = batt.mv16 / 16;
+        *got = nbatt.mv16 / 16;
 #ifndef PLAT_WEB
     else if (!strcmp(what, "pfkeys"))       /* PAGE's keys as the page was last told (0 DRONE, 1 GLINT, 2 BASS, 3 LEAD, 4 MIDI) */
         *got = pf.keys;
@@ -7578,6 +8389,48 @@ int app_expect(const char *what, int *got)
         *got = msq.pos;
     else if (!strcmp(what, "msqsteps"))
         *got = (int)msq.steps;
+#if FRS_LSEQ
+    else if (!strcmp(what, "lsqrun"))    /* noctis-bt 3.7: the LEAD's sequence */
+        *got = lsq.run;
+    else if (!strcmp(what, "lsqsteps"))
+        *got = (int)lsq.steps;
+    else if (!strcmp(what, "lsqrec"))
+        *got = ls_rec();
+    else if (!strcmp(what, "lsqon"))
+        *got = ls_on();
+    else if (!strcmp(what, "lsqnotes")) {
+        uint32_t i;
+        for (*got = 0, i = 0; i < SC_SEQ; i++)
+            *got += (lsq_steps[i] & 127u) != SQ_REST && (lsq_steps[i] & 127u) != SQ_TIE;
+    } else if (!strcmp(what, "recmode"))
+        *got = recmode;
+    else if (!strcmp(what, "sqarp"))
+        *got = sq_arp;
+    else if (!strcmp(what, "sqarpx"))
+        *got = sq_arpx;
+    else if (!strcmp(what, "sarpsteps"))
+        *got = sarp.steps;
+    else if (!strcmp(what, "sarpn"))
+        *got = sarp.pn;
+    else if (!strcmp(what, "heldlo") || !strcmp(what, "heldhi")) {   /* (the drones' notes held: lowest, highest) */
+        int n, lo = -1, hi = -1;
+        for (n = 0; n < 128; n++)
+            if (held_by[n]) {
+                lo = lo < 0 ? n : lo;
+                hi = n;
+            }
+        *got = what[4] == 'l' ? lo : hi;
+    }
+    else if (!strcmp(what, "gnotes")) {  /* (GLINT's, the bass's, the drone's steps with a note) */
+        uint32_t i;
+        for (*got = 0, i = 0; i < SC_SEQ; i++)
+            *got += seq[i] != 0 && seq[i] != SQ_TIE;
+    } else if (!strcmp(what, "dnotes")) {
+        uint32_t i;
+        for (*got = 0, i = 0; i < SC_DSEQ; i++)
+            *got += dnote[i][0] != 0 && dnote[i][0] != DQ_TIE;
+    }
+#endif
     else if (!strcmp(what, "marpn"))
         *got = marp.n;
     else if (!strcmp(what, "marpsteps"))

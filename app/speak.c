@@ -218,6 +218,32 @@ static void sp_knob_at(uint32_t pg, uint32_t p, uint32_t x, int now)
         sp_add(p == K_LINK ? (on ? "BASS" : "DRONE") : on ? "LINKED" : "NO LINK");
         return;
     }
+    if (p == K_SQARPX) {                 /* noctis-bt 3.9 */
+        sp_add("PER STEP ");
+        static const char *const PS[4] = {"1 NOTE", "2 NOTES", "3 NOTES", "4 NOTES"};
+        sp_add(PS[(now ? sq_arpx - 1u : x) & 3u]);
+        return;
+    }
+    if (p == K_RECMODE) {                /* noctis-bt 3.7 */
+        sp_add("REC MODE ");
+        sp_add((now ? recmode : x) ? "FROM ZERO" : "OVERDUB");
+        return;
+    }
+#if FRS_LSEQ
+    if (p >= K_LS0 && p < K_LSN) {       /* the LEAD's SEQ (noctis-bt 3.7), as MIDI's */
+        char t[16];
+        mdin_t *was = mdi;
+        mdi = MD_LEADI;
+        sp_add(md_name(p - K_LS0));
+        sp_add(" ");
+        if (now)
+            sp_add(md_text(p - K_LS0, t));
+        else
+            sp_num((int32_t)x);
+        mdi = was;
+        return;
+    }
+#endif
 #if FRS_MIDI_OUT
     if (p >= K_MD0 && p < K_MDN) {       /* MIDI's ARP and SEQ (card #169), as the screen writes them */
         char t[16];
@@ -724,9 +750,9 @@ static void sp_playing(void)
         sp_add("%");
         sp_comma();
     }
-    if (batt.pct >= 0) {
+    if (nbatt.pct >= 0) {
         sp_add("BATTERY ");
-        sp_num(batt.pct);
+        sp_num(nbatt.pct);
         sp_add("%");
         sp_comma();
     }

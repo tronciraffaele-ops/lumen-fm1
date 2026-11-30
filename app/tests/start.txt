@@ -2,12 +2,12 @@
 #   app/build/host/frasil_host app/tests/start.txt OUTDIR
 # PERFORM's cmd 14 both ways: the page's START n, then n (setting (2), value (2)); the FM-1's 14 status, 0 done (after
 # VALUES, to a page that said HELLO), 1 refused (the wrong length, one under way). Nothing asked: what plays let go and
-# its fading waited for (3 s at most), a backup's end waited for; then NEW SHARD (CUT, SND+NOTES, whatever MORPH and
+# its fading waited for (3 s at most), a backup's end waited for; then NEW SCENE (CUT, SND+NOTES, whatever MORPH and
 # LOAD say), the play page, the pairs in order (a setting past NPARAM, a value past its max: skipped); WELCOME TO
 # LEARN MODE from the start until a button, a key or a knob, which closes it and does nothing else (admin #881); the
 # stored scenes untouched. pfwatch 3 14 keeps VALUES and the answers, pfvalues reads a whole VALUES, pfmsg 0e00 the
 # answer.
-# settings: CHOIR 0 (NEW SHARD 84, max 127), PARTIALS 1, PLAYS 123 (NEW SHARD 1: ARP), P_KB 166, MORPH 167, LOAD 168,
+# settings: CHOIR 0 (NEW SCENE 84, max 127), PARTIALS 1, PLAYS 123 (NEW SCENE 1: ARP), P_KB 166, MORPH 167, LOAD 168,
 # GLINT's ARP II LATCH 209, KEYS' GLINT HARMONY 215, NOTES 216 (0 SINGLE NOTE), STACK 218
 master 3000
 wait 600
@@ -40,7 +40,7 @@ wait 30
 expect page 17
 gopage 0
 wait 30
-# away from NEW SHARD: CHOIR 77 stored in slot 2 (MINE); GLINT's NOTES on CHORD, PLAYS SEQ, the keys on BASS; MORPH
+# away from NEW SCENE: CHOIR 77 stored in slot 2 (MINE); GLINT's NOTES on CHORD, PLAYS SEQ, the keys on BASS; MORPH
 # 4 S, LOAD SND ONLY; slot 2 loaded (gliding), GLINT I's page
 param 0 77
 scnstore 2 MINE
@@ -124,8 +124,8 @@ pfnone
 expect learn 0
 expect p166 1
 expect welcome 0
-# a chord latched: let go at once (RELEASE ALL, as PLAY tapped twice), its voices fading, not cut; NEW SHARD once they
-# have (3 s at most: its tail fades on under NEW SHARD, as at a LOAD), no click (edgedb: at rest 0, a LOAD 4)
+# a chord latched: let go at once (RELEASE ALL, as PLAY tapped twice), its voices fading, not cut; NEW SCENE once they
+# have (3 s at most: its tail fades on under NEW SCENE, as at a LOAD), no click (edgedb: at rest 0, a LOAD 4)
 # (the page says HELLO every 2 s, as Learn does: unheard 5 s, it is gone and START answered without VALUES)
 pfbye
 pfhello 0
@@ -233,7 +233,7 @@ pfnone
 pfwatch 3 14
 gopage 0
 wait 30
-# a knob closes it, and that alone: its turn nothing while it turns on (CHOIR as NEW SHARD has it, 84); at rest, K1
+# a knob closes it, and that alone: its turn nothing while it turns on (CHOIR as NEW SCENE has it, 84); at rest, K1
 # turns CHOIR
 pfhello 0
 sysex F0 7D 46 50 0E 00 F7
@@ -250,7 +250,7 @@ wait 500
 turn K1 1
 wait 30
 expect p0 85
-# a restore while a START waits for the fading: restored, then the START (NEW SHARD over the sound restored, the stored
+# a restore while a START waits for the fading: restored, then the START (NEW SCENE over the sound restored, the stored
 # scenes the backup's); slot 2 still MINE
 pfbye
 backup out:start.bak

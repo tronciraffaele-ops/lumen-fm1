@@ -12,7 +12,8 @@ static const char *const NOTE_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", 
 
 /* the scales: bit k = the pitch class k semitones above the root is in */
 static const char *const SCALE_NAME[] = {"CHROMATIC", "MAJOR", "MINOR", "DORIAN", "PHRYGIAN", "LYDIAN", "MIXOLYDIAN",
-                                         "LOCRIAN", "HARMONIC", "MELODIC", "PENTA MAJ", "PENTA MIN"};
+                                         "LOCRIAN", "HARMONIC", "MELODIC", "PENTA MAJ", "PENTA MIN",
+                                         "JAPANESE", "BLUES", "WHOLE TONE"};
 static const uint16_t SCALE_BITS[] = {
     0xFFFu,
     1u << 0 | 1u << 2 | 1u << 4 | 1u << 5 | 1u << 7 | 1u << 9 | 1u << 11,   /* major */
@@ -26,6 +27,9 @@ static const uint16_t SCALE_BITS[] = {
     1u << 0 | 1u << 2 | 1u << 3 | 1u << 5 | 1u << 7 | 1u << 9 | 1u << 11,   /* melodic minor */
     1u << 0 | 1u << 2 | 1u << 4 | 1u << 7 | 1u << 9,                       /* major pentatonic */
     1u << 0 | 1u << 3 | 1u << 5 | 1u << 7 | 1u << 10,                      /* minor pentatonic */
+    1u << 0 | 1u << 1 | 1u << 5 | 1u << 7 | 1u << 8,                       /* japanese in-sen */
+    1u << 0 | 1u << 3 | 1u << 5 | 1u << 6 | 1u << 7 | 1u << 10,            /* blues */
+    1u << 0 | 1u << 2 | 1u << 4 | 1u << 6 | 1u << 8 | 1u << 10,            /* whole tone */
 };
 #define NSCALES (sizeof SCALE_BITS / sizeof SCALE_BITS[0])
 
@@ -58,10 +62,32 @@ static int scale_up(int note, int steps, int root, uint16_t bits)
     return note;
 }
 
+/* VOICING: where each note of a chord (out, k of them, low to high as built) goes. CLOSE as built; OPEN lifts the
+ * second an octave (a triad becomes root, fifth, tenth); WIDE drops the root an octave under the rest; noctis-bt 3.7:
+ * INV 1 the root an octave up (the first inversion: the third at the bottom), INV 2 the root and the next up (the
+ * second: the fifth at the bottom), DROP the top note an octave down (under the root) */
+#define NVOICING 6u
+static const char *const VOICING_NAME[NVOICING] = {"CLOSE", "OPEN", "WIDE", "INV 1", "INV 2", "DROP"};
+_Static_assert(NVOICING == 6u, "VOICING's range: params.c PD[P_VOICING].max 5");
+static void voicing_apply(int *out, int k, int vo)
+{
+    if (vo == 1 && k >= 3)
+        out[1] += 12;
+    else if (vo == 2 && k >= 2)
+        out[0] -= 12;
+    else if (vo == 3 && k >= 2)
+        out[0] += 12;
+    else if (vo == 4 && k >= 3) {
+        out[0] += 12;
+        out[1] += 12;
+    } else if (vo == 5 && k >= 2)
+        out[k - 1] -= 12;
+}
+
 /* what a played note becomes, with the harmony in v (the parameters); its root (the note it fell to) in *root */
 static void chord_build(int played, const uint8_t *v, chord_t *c, int *root)
 {
-    int r = v[P_ROOT] % 12, sc = v[P_SCALE] % NSCALES, ch = v[P_CHORD] % NCHORDS, vo = v[P_VOICING] % 3, i, base;
+    int r = v[P_ROOT] % 12, sc = v[P_SCALE] % NSCALES, ch = v[P_CHORD] % NCHORDS, vo = (int)(v[P_VOICING] % NVOICING), i, base;
     uint16_t bits = SCALE_BITS[sc];
     int out[MAXCHORD], k = 0;
     base = played;
@@ -69,12 +95,7 @@ static void chord_build(int played, const uint8_t *v, chord_t *c, int *root)
         base--;
     for (i = 0; i < MAXCHORD && CHORD_SHAPE[ch][i] >= 0; i++)
         out[k++] = ch < CH_DIATONIC ? scale_up(base, CHORD_SHAPE[ch][i], r, bits) : base + CHORD_SHAPE[ch][i];
-    /* the voicing: OPEN lifts the second note an octave (a triad becomes root, fifth, tenth); WIDE drops the root
-     * an octave under the rest */
-    if (vo == 1 && k >= 3)
-        out[1] += 12;
-    else if (vo == 2 && k >= 2)
-        out[0] -= 12;
+    voicing_apply(out, k, vo);           /* (VOICING: CLOSE, OPEN, WIDE, INV 1, INV 2, DROP) */
     c->k = 0;
     for (i = 0; i < k; i++)
         if (out[i] >= 0 && out[i] <= 127)

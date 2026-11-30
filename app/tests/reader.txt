@@ -10,14 +10,14 @@ wait 5000
 said_none
 # a reader new: everything on the screen, at once (WHERE): the page, the scene, the hands, the settings; then the rest
 listen
-said SOUND (1/6), NEW SHARD. TRACK DRONE, PRESET CUSTOM, TIMBRE 50. CHOIR
+said SOUND (1/6), NEW SCENE. TRACK DRONE, PRESET CUSTOM, TIMBRE 50. CHOIR
 # ... its other parts a frame each (several at once could fill the USB queue): the modes, then what plays
 where
 wait 100
 said OCTAVE -1
 where
 wait 100
-said LFO 1 2 3 RUNNING, A MINOR, BATTERY
+said A MINOR, BATTERY
 # a page: its name, where it is among its button's, its four settings; once it has stayed 200 ms
 tap EDIT
 wait 100
@@ -124,7 +124,7 @@ wait 300
 said INTO: 9 EMPTY
 tap SEL
 wait 400
-said NAME IT, SCENE 9. NEW SHARD. CURSOR N, 1 OF 32.
+said NAME IT, SCENE 9. NEW SCENE. CURSOR N, 1 OF 32.
 where
 said K4: LETTERS.
 turn K1 1

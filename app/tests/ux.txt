@@ -173,7 +173,7 @@ expect page 57
 tap HOME
 wait 30
 expect arpled 1
-# ARP on GLINT, on from the start (NEW SHARD's): its two pages; SELECT from DRONE's goes the same place
+# ARP on GLINT, on from the start (NEW SCENE's): its two pages; SELECT from DRONE's goes the same place
 tap ARP
 wait 30
 turn SELECT 1
@@ -250,7 +250,17 @@ expect page 14
 turn K1 1
 wait 30
 expect p123 2
-said SEQ ON ARP OFF
+said ARP ON SEQ ON
+# noctis-bt 3.9: SEQ on over ARP, both (its sequence through the arpeggio); SEQ off again, ARP alone
+expect sqarp 1
+turn K1 -1
+wait 30
+expect p123 1
+expect sqarp 0
+said SEQ OFF ARP ON
+turn K1 1
+wait 30
+expect p123 2
 # on ARP II, its OFF elsewhere (a setting, a scene): the page gone, its first
 setp 123 1
 wait 30
@@ -325,7 +335,8 @@ expect barplatch 1
 expect p210 1
 turn SELECT -1
 wait 30
-expect page 13
+# noctis-bt 3.9: AURA's SEQ turned on over its ARP above: both on, its ARP II there too
+expect page 52
 setp 123 0
 setp 177 0
 wait 30
@@ -1499,7 +1510,7 @@ wait 30
 tap PLAY
 wait 200
 expect scene 16
-# NEW SHARD: KEYS back to their defaults; LOFI TAPE II at its (3.1's: TAPE SPEED x1.00, TONE +10, NOISE, DROPOUT 0)
+# NEW SCENE: KEYS back to their defaults; LOFI TAPE II at its (3.1's: TAPE SPEED x1.00, TONE +10, NOISE, DROPOUT 0)
 expect p227 64
 expect p228 74
 expect p229 0
@@ -1942,7 +1953,7 @@ said RECORD
 expect recled 1
 setp 197 0
 wait 30
-# What comes back from a take, from NEW SHARD (the tests above check state: here each take is played back and listened
+# What comes back from a take, from NEW SCENE (the tests above check state: here each take is played back and listened
 # to: the notes of each step, what sounds under the playhead, the keys after REC OFF)
 gopage 43
 wait 30
@@ -3174,7 +3185,7 @@ said STORED
 setp 166 0
 gopage 0
 wait 100
-# The drone's RATE: NEW SHARD 1 BAR; a stored scene keeps its own
+# The drone's RATE: NEW SCENE 1 BAR; a stored scene keeps its own
 gopage 43
 wait 30
 spin K1 -20

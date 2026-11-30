@@ -324,12 +324,9 @@ static void cm_alter(void)
 /* ---- the drones ---- */
 static void cm_voice(void)               /* the chord as the drones voice it: its root nearest their center, VOICING on it */
 {
-    int out[CM_NMAX], vo = st.v[P_VOICING] % 3u, t;
+    int out[CM_NMAX], vo = (int)(st.v[P_VOICING] % NVOICING), t;
     uint32_t k = cm_build(st.v[P_ROOT], st.v[P_SCALE], cm.degree, cm.type, cm.center - 5, out), i, j, n = 0;
-    if (vo == 1 && k >= 3u)
-        out[1] += 12;
-    else if (vo == 2 && k >= 2u)
-        out[0] -= 12;
+    voicing_apply(out, (int)k, vo);      /* (harmony.c: CLOSE .. DROP) */
     for (i = 1; i < k; i++)              /* (low to high) */
         for (j = i; j > 0 && out[j - 1u] > out[j]; j--) {
             t = out[j];

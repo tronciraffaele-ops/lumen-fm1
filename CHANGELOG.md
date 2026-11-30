@@ -1,5 +1,38 @@
 # Changelog
 
+## noctis-bt 3.9.1 (2026-11-30)
+
+- **NEW SCENE** (FRASIL's NEW SHARD, renamed): the starting sound with its three LFOs off (DEPTH 0, no TARGET; their paces kept). The bass and AURA steady, the drone moving of its own alone; before, LFO 3 swept the bass's FILTER every 16 s or so (heard as the bass going up and down). Scenes saved before keep their LFOs.
+
+## noctis-bt 3.9.0 (2026-11-30)
+
+- **AURA: SEQ and ARP together.** ARP turned on over a playing SEQ (or SEQ over ARP) keeps both: each NOTE of AURA's sequence becomes HARMONY's chord (CHORD, VOICING) in an arpeggio of its own (MODE, RANGE, CHANCE), from its top on each NOTE, on through TIEs, silent on a REST. **PER STEP** (AURA ARP II, K3): 1-4 arpeggio notes to each sequence step. LIVE takes heard through the arpeggio as they are written. Kept with the scene (the LEAD sequence's store object, a spare byte). One off, the other alone; from KEYS, one alone as before. The keys' own arpeggio (LATCH) is kept apart.
+- **Lighter firmware**: fonts stored as each glyph's lit box (fm1.toml font_trim): the same pixels, 37 KB less flash (image 542 KB of 581 KB).
+
+## noctis-bt 3.8.0 (2026-11-30)
+
+- **Controller knobs** (CC 20-35 on the drones' channel, from Bluetooth MIDI: the SMK-25 through the Cardputer). Page A: SELECT (the track along the knob), PRESET, ALGO, the selected track's level, K1-K4 of the page on screen. Page B: eight of the selected track's sound (DRUM: level, kit, pattern, reverb, prob, caos, evolve, raffica), or the effects with an FX page (or MIDI) on screen. A knob turned shows its setting large. Over USB those CCs stay as they were (MIDI learn).
+
+## noctis-bt 3.7.2 (2026-11-30)
+
+- Fix: REC MODE could start on FROM ZERO (a settings bit an earlier noctis-bt had used): now kept in the LEAD sequence's store object, OVERDUB until you change it.
+
+## noctis-bt 3.7.1 (2026-11-30)
+
+- **NIGHT**: all four knobs always shown, 2 × 2 under the large one (that one lit in its colour), names and values tighter.
+- **REC MODE** on the LIVE pages of AURA, BASS and MIDI too (K4).
+- Fix (3.7.0): leaving SAVE could land on HOME (a page missing from the pages' order).
+
+## noctis-bt 3.7.0 (2026-11-30)
+
+**New**
+
+- **LEAD SEQ**: the LEAD has its own 32-step sequencer (SEQ, SEQ II, SEQ III), as MIDI's: SEQUENCE ON/OFF, SEQ LENGTH, RATE, GATE, STEP, NOTE, LENGTH, ACCENT, CHANCE, TRANSPOSE, UNDO TAKE. REC on the LEAD: LIVE (the sequence starts at once), again STEP, again OFF. CLEAR: hold OCT−, press REC on its SEQ pages. The keys and LEAD CH's notes write into it; it plays whatever track is selected, starts and stops with PLAY and MIDI Start/Stop, and is stored with the scene (its own store object).
+- **REC MODE**: OVERDUB (a take adds to what is there, as before) or FROM ZERO (the track's steps are emptied as the take begins; UNDO TAKE brings them back). On GLO › NOCTIS SETUP K4, GLO › RECORD K4 and every SEQ III page's K4; kept with the settings. For DRONE, AURA, BASS, LEAD and MIDI (not the drum).
+- **VOICING**: three more, INV 1 (first inversion: the root an octave up), INV 2 (second inversion: root and third up), DROP (the top note an octave down).
+- **NIGHT**: the SEQ pages show the steps strip (as CLASSIC), the turned parameter on one line under it; in VIEW PAGE the strip in place of the page name.
+
+
 ## 3.4.1 (2026-11-24)
 
 **New**

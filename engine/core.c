@@ -13,6 +13,7 @@
  * of a unity build: FRASIL_SHELL, a platform's (its libc, its clamp), FRS_NKEYS its keys. */
 #include <stddef.h>
 #include <stdint.h>
+#include "dsp/ikeda.h"
 #ifndef FRASIL_SHELL                     /* (alone: the C library's; on the FM-1, the platform's) */
 #include <string.h>
 static inline int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -148,6 +149,12 @@ typedef struct {
 } arp_t;
 static arp_t arp = {.sounding = -1, .rng = 0x9E3779B9u, .latch = 1, .step_n = -1},   /* latched from the start */
              barp = {.sounding = -1, .rng = 0x7F4A7C15u, .latch = 1, .step_n = -1};
+/* noctis-bt 3.9: AURA's SEQ through an arpeggiator (SEQ and ARP both on: sq_arp, the app's ways_turn). Each NOTE of its
+ * sequence HARMONY's chord into an arpeggio of its own (sarp: the keys' one, arp, keeps its notes), MODE, RANGE and
+ * CHANCE the arpeggio's, sq_arpx of its steps to each of the sequence's (1 .. 4), from the top on each NOTE, on through
+ * its TIEs, silent on a REST */
+static arp_t sarp = {.sounding = -1, .rng = 0x6C8E9CF5u, .latch = 1, .step_n = -1};
+static uint8_t sq_arp, sq_arpx = 2u;
 #if FRS_MIDI_OUT
 /* MIDI's (card #169: the FM-1's and the SMK-37's app, app.c md_*): run there on this grid (arp_turn), its steps out
  * over MIDI, nothing sounding here (the app's mout_arp_on, mout_arp_off) */
@@ -1244,6 +1251,7 @@ static void seq_note_off(void)
 static void seq_begin(void)              /* from its first step, at the grid's next (its steps the grid's again) */
 {
     seq_note_off();
+    sarp.n = 0;                          /* (SEQ and ARP: from its first NOTE) */
     sq.run = 1;
     sq.off = 0;
     sq.at = -1.0f;
@@ -2525,7 +2533,7 @@ static void param_set(int p, int32_t x)
     if (p == P_GL_PRESET)                /* a preset: its sound into the GLINT parameters */
         glint_preset(st.v, (uint32_t)x);
 #if FRS_LEAD
-    if (p >= P_LD_WAVE) {                /* LEAD's (card #144): a preset its sound; MODE turned (or a preset's), every
+    if (p >= P_LD_WAVE && p < P_IK_ON) { /* LEAD's (card #144): a preset its sound; MODE turned (or a preset's), every
                                           * voice let go (the keys held as they are: the next played in the new MODE) */
         uint8_t m = st.v[P_LD_MODE];
         if (p == P_LD_PRESET)
@@ -2536,6 +2544,30 @@ static void param_set(int p, int32_t x)
         st.dirty = (uint8_t)sound_changed();   /* (the scene's: its LEAD, app.c ldp_*) */
     }
 #endif
+    if (p == P_IK_PAT) {
+        extern ikeda_engine_t *noctis_ikeda(void);
+        ikeda_engine_t *ik = noctis_ikeda();
+        if (ik) {
+            if (x >= IKEDA_NPATS) ikeda_generate(ik);
+            else ikeda_load_pattern(ik, (uint8_t)x);
+            st.v[P_IK_CAOS] = ik->chaos;
+            st.v[P_IK_RAFF] = ik->ratchet > 0u ? (uint8_t)(ik->ratchet - 1u) : 0u;
+        }
+    }
+    if (p >= P_IK_ON && p <= P_IK_RAFF) {
+        extern ikeda_engine_t *noctis_ikeda(void);
+        ikeda_engine_t *ik = noctis_ikeda();
+        if (ik) {
+            ik->on = st.v[P_IK_ON] ? 1u : 0u;
+            ik->kit = (uint8_t)(st.v[P_IK_KIT] % 10u);
+            ik->level = (float)st.v[P_IK_LVL] * (1.0f / 127.0f);
+            ik->rev_send = (float)st.v[P_IK_REV] * (1.0f / 127.0f);
+            ik->prob = st.v[P_IK_PROB];
+            ik->chaos = st.v[P_IK_CAOS];
+            ik->evolve = st.v[P_IK_EVOL];
+            ik->ratchet = (uint8_t)(st.v[P_IK_RAFF] + 1u);
+        }
+    }
     if (p == P_KEYS) {                   /* to held notes, or back: the latched ones go; KEYS' LATCH, the drones' and the
                                           * bass's, as it says (KEY MODE's in their place: read in so) */
         st.v[P_KY_DR_LATCH] = st.v[P_KY_BS_LATCH] = (uint8_t)!x;
@@ -3693,7 +3725,7 @@ static void arp_remove(arp_t *a, int note)
 static void arp_stop(arp_t *a)
 {
     if (a->sounding >= 0) {
-        if (a == &arp)
+        if (a == &arp || a == &sarp)
             gl_off(a->sounding);
 #if FRS_MIDI_OUT
         else if (a == &marp)             /* (MIDI's: its note off out) */
@@ -4007,6 +4039,32 @@ static int seq_note(uint32_t b)
     return n > 127 ? 127 : n;
 }
 
+/* SEQ and ARP: the arpeggio's notes now, note n's chord (HARMONY's: CHORD, VOICING; HARMONY off, n alone), n < 0 none
+ * (a REST); from its next step, its pattern from the top */
+static int sq_arps(void) { return sq_arp && st.v[P_SQ_TYPE] == SQT_SEQ; }
+static void sarp_set(int n, uint32_t vel)
+{
+    chord_t c;
+    int root;
+    uint32_t i;
+    sarp.n = 0;
+    sarp.dirty = 1;
+    if (n < 0)
+        return;
+    if (touch_set(1).harm)
+        chord_build(n, st.v, &c, &root);
+    else
+        c.k = 0;
+    if (!c.k) {
+        c.k = 1;
+        c.n[0] = (int8_t)n;
+    }
+    for (i = 0; i < c.k; i++)
+        arp_add(&sarp, c.n[i], vel);
+}
+/* a key or note LIVE into a sequence playing through the arpeggio: its chord to it, nothing sounding of its own */
+static int sq_feeds(void) { return sq_arps() && sq.run && st.v[P_SQ_REC] == 2u; }
+
 /* the sequencer on the grid: its note off at GATE's end (a TIE on the next step holds it on), the next step's on */
 static void seq_run(uint32_t now, int32_t stepn, uint32_t period)   /* stepn: its own (seq_stepn) */
 {
@@ -4049,6 +4107,10 @@ static void seq_run(uint32_t now, int32_t stepn, uint32_t period)   /* stepn: it
     seq_note_off();
     if (pos == sq.skip) {                /* LIVE wrote it a moment ago, and it sounded then */
         sq.skip = -1;
+        return;
+    }
+    if (sq_arps()) {                     /* SEQ and ARP: its chord into the arpeggio (CHANCE the arpeggio's steps') */
+        sarp_set((b & 127u) == SQ_REST ? -1 : seq_note(b), b & SQ_ACC ? 127u : 90u);
         return;
     }
     if ((b & 127u) == SQ_REST || arp_rand() % 127u >= arp_chance())
@@ -4111,7 +4173,10 @@ static void seq_key(int n, int sound, uint32_t vel)   /* n: without GLINT's OCTA
             }
             seq_view();
         }
-        gl_on(sound, (float)vel * (1.0f / 127.0f));
+        if (sq_arps() && sq.run)         /* (SEQ and ARP: heard in the arpeggio) */
+            sarp_set(sound, vel);
+        else
+            gl_on(sound, (float)vel * (1.0f / 127.0f));
     } else {
         uint8_t t = st.v[P_SQ_TRANS];
         for (i = 0; i < len; i++)        /* from the first note (not a rest, not a tie) */
@@ -4247,7 +4312,7 @@ static void arp_step(arp_t *a, uint32_t mode, uint32_t range, uint32_t chance, u
     arp_stop(a);
     if (a_rand(a) % 127u < chance) {
         float v = (float)a->vel * (1.0f / 127.0f) * (0.8f + 0.2f * (float)(a_rand(a) & 255u) * (1.0f / 255.0f));
-        if (a == &arp) {
+        if (a == &arp || a == &sarp) {
             gl_on(note, v);
             if (a->pprs[at] > 0.0f)      /* its key pressed: the step louder */
                 gl_prs(note, a->pprs[at]);
@@ -4413,6 +4478,13 @@ static void arp_run(uint32_t parts)
             seq_due(ticks);
             seq_run(now, seq_stepn(grid.tick, ticks), period);
         }
+        {                                /* SEQ and ARP: sq_arpx of its steps to each of the sequence's, on them */
+            float sg = seq_grid(grid.tick) / (float)ticks;
+            int32_t sn = (int32_t)sg;
+            uint32_t x = sq_arpx < 1u ? 1u : sq_arpx;
+            arp_turn(&sarp, sq_arps() && sq.run ? SQT_ARP : 0u, st.v[P_ARP_MODE], st.v[P_ARP_RANGE], arp_chance(),
+                     sn * (int32_t)x + (int32_t)((sg - (float)sn) * (float)x), now, period / x, ticks, 0u, ms_tick);
+        }
     }
     if (parts & AR_BASS)
         arp_turn(&barp, st.v[P_BQ_ON], st.v[P_BA_MODE], st.v[P_BA_RANGE], st.v[P_BA_CHANCE],
@@ -4524,7 +4596,7 @@ static struct {
 static int glint_taken(int n)
 {
     uint32_t k;
-    if (arp.sounding == n || sq.sounding == n || bit_get(mgl, n) || ring_has(n) || bit_get(hold_k, n))
+    if (arp.sounding == n || sarp.sounding == n || sq.sounding == n || bit_get(mgl, n) || ring_has(n) || bit_get(hold_k, n))
         return 1;
     for (k = 0; k < FRS_NKEYS; k++)
         if (key[k].kind == K_GLINT) {
@@ -4685,7 +4757,7 @@ static void midi_glint_on(int n, uint32_t vel)
         held |= mgl[i];
     bit_put(mgl, n, 1);
     mgl_base[n] = (int8_t)n;             /* (as it comes: OCTAVE on it in the engine, as on a key's) */
-    bit_put(mgs, n, sk ? st.v[P_SQ_REC] != 0 : st.v[P_SQ_TYPE] != SQT_ARP);
+    bit_put(mgs, n, sk ? st.v[P_SQ_REC] != 0 && !sq_feeds() : st.v[P_SQ_TYPE] != SQT_ARP);
     if (sk) {                            /* into the sequencer, as a key would */
         seq_key(mgl_base[n], n, vel);
         return;
@@ -5469,6 +5541,40 @@ static int eng_record_on(uint32_t layer, int count)
     }
 }
 
+/* noctis-bt 3.7: REC MODE FROM ZERO, a take just begun (eng_record_on, from OFF): the layer's steps emptied, as CLEAR
+ * empties them, but UNDO TAKE keeps what the take found (eng_record_on kept it already: seq_keep, bseq_keep, dseq_set's
+ * dseq_keep). 1: there was something to empty */
+static int eng_take_fresh(uint32_t layer)
+{
+    uint32_t i, any = 0;
+    layer %= 3u;
+    if (layer == 1u) {
+        for (i = 0; i < SC_SEQ; i++)
+            any |= seq[i];
+        memset(seq, 0, sizeof seq);
+        take_adds(&gtk);
+        seq_view();
+    } else if (layer == 2u) {
+        for (i = 0; i < SC_BSEQ; i++)
+            any |= bnote[i] != SQ_REST;
+        memset(bnote, SQ_REST, sizeof bnote);
+        bq.tn = -1;
+        take_adds(&btk);
+        if (step_hand && bq.sounding >= 0 && bq.sounding == bass_note)
+            bass_stop();
+        bseq_view();
+    } else {
+        for (i = 0; i < SC_DSEQ; i++)
+            any |= dnote[i][0];
+        memset(dnote, 0, sizeof dnote);
+        dseq_off();
+        take_adds(&dtk);
+        dtake_new();
+    }
+    st.dirty = 1;
+    return any != 0;
+}
+
 /* REC as the FM-1's 2.x had it (and frs_record): the layer the keys play, on the drones GLINT's; no count-in */
 static int eng_record(void) { return eng_record_on(st.bass ? 2u : 1u, 0); }
 
@@ -5811,6 +5917,11 @@ static int lead_key_top(uint32_t k) { return ldk.n && ldk.k[ldk.n - 1u] == k; }
  * #194), each note an entry of that note's. Let go by its note-off, LEAD CH's All Notes Off, All Sound Off and RELEASE
  * ALL (sound_off), LEAD CH turned (ld_midi_set); MODE turned lets the voices go as the keys' do (param_set), the notes
  * still held sounding no more till theirs: none hangs */
+#if FRS_LEAD
+static void (*ld_seq_on)(int n, uint32_t vel);   /* noctis-bt 3.7: the LEAD's sequence (app/lseq.c) told of LEAD CH's
+                                                  * notes, to record them (0: none, the engine alone) */
+static void (*ld_seq_off)(int n);
+#endif
 static int ldm_of(uint32_t i, int n)     /* entry i a MIDI note's: n's (-1: any) */
 {
     return ldk.k[i] >= LDK_MIDI && (n < 0 || ldk.k[i] == (LDK_MIDI | (uint32_t)n));
@@ -5820,6 +5931,8 @@ static void midi_lead_up(int n)          /* MIDI's note n let go, its chord with
     int8_t gone[LD_KEYS];
     uint32_t i = 0, m = 0, j;
     int top = ldk.n && ldm_of(ldk.n - 1u, n);
+    if (ld_seq_off)
+        ld_seq_off(n);
     while (i < ldk.n)
         if (ldm_of(i, n)) {
             gone[m++] = ldk.note[i];
@@ -5863,6 +5976,8 @@ static void midi_lead_on(int n, uint32_t vel)
     }
     for (i = 0; i < c.k; i++)
         lead_key_down(LDK_MIDI | (uint32_t)n, c.n[i], vel);
+    if (ld_seq_on)
+        ld_seq_on(c.n[0], vel);
 }
 static void midi_lead_press(int n, float f)   /* MIDI's note n pressed (-1: the channel's, every one of them) */
 {
@@ -5974,7 +6089,7 @@ static void eng_key_down(uint32_t k, int played, uint32_t vel, int single)
         key[k].root = (int8_t)b;
         key[k].gbase = (int8_t)b;
         key[k].chord = c;
-        key[k].gsound = sk ? st.v[P_SQ_REC] != 0 : st.v[P_SQ_TYPE] != SQT_ARP;
+        key[k].gsound = sk ? st.v[P_SQ_REC] != 0 && !sq_feeds() : st.v[P_SQ_TYPE] != SQT_ARP;
         if (sk) {
             seq_key(b, key[k].root, vel);
             return;
@@ -6887,6 +7002,53 @@ static void tape_run(void)              /* TAPE SPEED: some 120 ms a time consta
     tape_tk = clocked || tape_l2 == 0.0f ? 1.0f : fm_exp2f(tape_l2);
 }
 
+extern ikeda_engine_t *noctis_ikeda(void);
+static int32_t noctis_ik_last_step = -1;
+static uint32_t noctis_chain_bar_cnt = 0;
+static uint8_t noctis_chain_req = 0; /* set to 1..16 when Scene Chain wants next scene */
+
+static void noctis_sync_ikeda_params(void)
+{
+    ikeda_engine_t *ik = noctis_ikeda();
+    if (!ik) return;
+    ik->on = st.v[P_IK_ON] ? 1u : 0u;
+    ik->level = (float)st.v[P_IK_LVL] * (1.0f / 127.0f);
+    ik->rev_send = (float)st.v[P_IK_REV] * (1.0f / 127.0f);
+    ik->prob = st.v[P_IK_PROB];
+    ik->chaos = st.v[P_IK_CAOS];
+    ik->evolve = st.v[P_IK_EVOL];
+    ik->ratchet = (uint8_t)(st.v[P_IK_RAFF] + 1u);
+}
+
+static void noctis_ikeda_tick(void)
+{
+    ikeda_engine_t *ik = noctis_ikeda();
+    float g = grid.tick;
+    int32_t s16 = (int32_t)(g / 6.0f); /* 6 MIDI clocks = one 16th note */
+    if (s16 == noctis_ik_last_step) return;
+    noctis_ik_last_step = s16;
+
+    noctis_sync_ikeda_params();
+    if (ik && ik->on) {
+        float ms_step = grid_ms_tick(eng_ms()) * 6.0f;
+        uint32_t step_smp = (uint32_t)(ms_step * 44.1f);
+        if (step_smp < 1000u) step_smp = 1000u;
+        ikeda_on_step(ik, step_smp);
+    }
+
+    /* Scene Chain (Song Mode): advance scene every N bars (16 sixteenth steps = 1 bar) */
+    if (st.v[P_SC_CHAIN] > 0u && (s16 % 16) == 0) {
+        static const uint8_t BARS_TBL[4] = {1u, 2u, 4u, 8u};
+        static const uint8_t MAX_SC[5] = {0u, 2u, 4u, 8u, 16u};
+        uint8_t want_bars = BARS_TBL[st.v[P_SC_BARS] & 3u];
+        uint8_t span = MAX_SC[st.v[P_SC_CHAIN] % 5u];
+        if (++noctis_chain_bar_cnt >= want_bars && span > 1u) {
+            noctis_chain_bar_cnt = 0;
+            noctis_chain_req = span;
+        }
+    }
+}
+
 static void eng_steps(void)
 {
     tape_run();
@@ -6917,6 +7079,7 @@ static void eng_steps(void)
     }
     pulse_run();
     delay_sync();
+    noctis_ikeda_tick();
 }
 
 /* then, after it: PUMP on the beat (the clocks just come in), the LFOs, SPARKLE, the metronome, MORPH */

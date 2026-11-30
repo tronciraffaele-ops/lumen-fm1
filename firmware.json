@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "id": "frasil",
-  "name": "FRASIL",
+  "id": "noctis-bt",
+  "name": "NOCTIS",
   "author": "Styves Goupil",
   "license": "MPL-2.0",
   "tagline": "drone textures frozen in motion",
@@ -14,7 +14,7 @@
   "hardware": {
     "models": ["FM-1"],
     "flash": ["856014", "B36014"],
-    "features": ["usb-audio-in", "usb-audio-out", "velocity", "pressure", "screen-reader", "screen-mirror", "backup"]
+    "features": ["bluetooth-midi", "bluetooth-midi-devices", "usb-audio-in", "velocity", "pressure", "screen-reader", "backup"]
   },
   "credits": "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 }

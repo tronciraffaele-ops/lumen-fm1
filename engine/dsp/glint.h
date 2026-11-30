@@ -56,7 +56,7 @@ void glint_skip_done(const glint_params_t *p);
 void glint_render(float *l, float *r, float *send_l, float *send_r, uint32_t n, const glint_params_t *p);
 /* the delay: the glints' echoes added to l, r (which hold the glints alone) and to the sends, n even */
 void glint_delay(float *l, float *r, float *send_l, float *send_r, uint32_t n, const glint_params_t *p);
-#define GLINT_DELAY_MAX 0.92f            /* seconds a repeat at most (longer: halved, still on the beat) */
+#define GLINT_DELAY_MAX 0.80f            /* seconds a repeat at most (longer: halved, still on the beat) */
 
 typedef struct {
     int8_t note;                         /* -1: silent; else as it sounds (OCTAVE on it) */

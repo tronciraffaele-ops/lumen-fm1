@@ -12,7 +12,7 @@ setp 217 0
 setp 224 0
 wait 600
 shot boot.png
-# never saved yet: NEW SHARD (16), GLINT's SEQ on ARP, at 90 BPM; from here, the scene the tests were written on
+# never saved yet: NEW SCENE (16), GLINT's SEQ on ARP, at 90 BPM; from here, the scene the tests were written on
 # (testscene: 1.1's first MIST, as slot 01)
 expect scene 16
 expect p123 1
@@ -2375,7 +2375,7 @@ release PLAY
 wait 30
 expect lit50 0
 # SAVE: a tap opens SCENES, another goes back where it was; SAVE held and REC stores into the slot K1 points at (K1
-# down to the top is NEW SHARD, above slot 01: thirteen up, slot 13); K4, an empty place, turns nothing
+# down to the top is NEW SCENE, above slot 01: thirteen up, slot 13); K4, an empty place, turns nothing
 wait 80
 gopage 1
 wait 30
@@ -4075,7 +4075,7 @@ expect p183 2
 spin K1 -3
 wait 100
 expect p183 1
-# NEW SHARD: SCENES' first line, above slot 01 (K1 turned below slot 1; it stops there), a sound to start a shard
+# NEW SCENE: SCENES' first line, above slot 01 (K1 turned below slot 1; it stops there), a sound to start a shard
 # from, in the code, never a slot. K1 on it, its box says PLAY LOAD alone (on a slot: PLAY LOAD, SAVE + REC STORE)
 tap HOME
 press PLAY
@@ -4160,30 +4160,31 @@ expect p56 34
 expect p60 96
 expect p94 0
 expect p95 18
-expect p96 14
-expect p98 1
-expect p99 7
+# noctis-bt 3.9: NEW SCENE (ex NEW SCENE) has its LFOs off (DEPTH 0, no TARGET): their paces kept
+expect p96 0
+expect p98 0
+expect p99 0
 expect p100 0
 expect p101 0
 expect p102 0
 expect p103 14
-expect p104 12
-expect p106 2
-expect p107 24
+expect p104 0
+expect p106 0
+expect p107 0
 expect p108 0
 expect p109 0
 expect p115 0
 expect p116 21
-expect p117 16
-expect p119 26
-expect p120 31
+expect p117 0
+expect p119 0
+expect p120 0
 expect p121 0
 expect p122 0
-expect lfoon0 1
-expect lfoon1 1
-expect lfoon2 1
+expect lfoon0 0
+expect lfoon1 0
+expect lfoon2 0
 # A on the keys: Am7, open (A2 E3 G3 C4); playing changes nothing of the sound. A setting turned: SAVE lit; COMPARE,
-# the preset; turned back, SAVE dark again. On the play page, the header: NEW SHARD
+# the preset; turned back, SAVE dark again. On the play page, the header: NEW SCENE
 tap HOME
 wait 30
 expect saveled 2
@@ -4215,7 +4216,7 @@ expect compare 0
 turn K2 -2
 wait 30
 expect dirty 0
-# SCENES again: K1 on NEW SHARD, the one loaded (NOW)
+# SCENES again: K1 on NEW SCENE, the one loaded (NOW)
 wait 80
 gopage 43
 wait 30
@@ -4224,7 +4225,7 @@ tap SAVE
 gopage 1
 wait 30
 expect page 1
-# SAVE + REC from another page, NEW SHARD loaded: into the first EMPTY slot, 08 (the factory scenes stay, 06 one stored
+# SAVE + REC from another page, NEW SCENE loaded: into the first EMPTY slot, 08 (the factory scenes stay, 06 one stored
 # over), then NAME IT, as any STORE
 press SAVE
 tap REC
@@ -4237,7 +4238,7 @@ expect naming 0
 expect used7 1
 expect scene 7
 expect dirty 0
-# again, from NEW SHARD each time: 09 ... 12, then 14 (13 holds one), 15 ...
+# again, from NEW SCENE each time: 09 ... 12, then 14 (13 holds one), 15 ...
 wait 80
 gopage 43
 spin K1 -20
@@ -4335,9 +4336,9 @@ tap SAVE
 gopage 1
 wait 30
 expect page 1
-# power-on with NEW SHARD the last scene: a new FM-1 (no settings saved yet) starts on NEW SHARD too (the tests'
-# scene loaded again, then NEW SHARD); NEW SHARD loaded, the metronome turned (REC held: the settings saved whole, the
-# first time), the settings' scene byte 16; at power-on, NEW SHARD again: its sound, nothing changed, K1 on it on
+# power-on with NEW SCENE the last scene: a new FM-1 (no settings saved yet) starts on NEW SCENE too (the tests'
+# scene loaded again, then NEW SCENE); NEW SCENE loaded, the metronome turned (REC held: the settings saved whole, the
+# first time), the settings' scene byte 16; at power-on, NEW SCENE again: its sound, nothing changed, K1 on it on
 # SCENES. The records' layouts as the schema has them
 nosettings
 prefs
@@ -4379,7 +4380,7 @@ expect setscene 16
 expect dirty 0
 expect p114 64
 expect p35 3
-expect p119 26
+expect p119 0
 expect metro 0
 wait 80
 gopage 43
@@ -5657,7 +5658,7 @@ wait 30
 expect page 19
 expect p127 64
 expect p128 127
-# (NEW SHARD's slow bass: ATTACK and RELEASE back at their defaults, 26 MS and 350 MS)
+# (NEW SCENE's slow bass: ATTACK and RELEASE back at their defaults, 26 MS and 350 MS)
 spin K1 -66
 spin K4 -38
 wait 30
@@ -5910,7 +5911,7 @@ expect page 37
 spin K1 -140
 wait 30
 expect p156 70
-# SCENES: SELECT scrolls its list as K1 does (NEW SHARD above slot 01, the same steps, the same ends), both ways; KEYS
+# SCENES: SELECT scrolls its list as K1 does (NEW SCENE above slot 01, the same steps, the same ends), both ways; KEYS
 # stay as they were (GLINT). A page button held and SELECT: that button's pages first (FX: GENERATIVE FX), the slot
 # K1 and SELECT point at kept
 turn SELECT 1

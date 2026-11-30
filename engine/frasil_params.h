@@ -158,5 +158,9 @@ enum {
     P_LD_MODE, P_LD_BREATH, P_LD_DRIVE,                    /* LEAD III (MODE, DETUNE, BREATH, DRIVE) */
     P_LD_FATTACK, P_LD_FDECAY, P_LD_FSUSTAIN, P_LD_FRELEASE,   /* LEAD FILTER: FILTER ENV's own ADSR (admin #619) */
 #endif
+    /* NOCTIS: 32-step Multi-Kit Procedural Drum Engine & Scene Chain (Song Mode) */
+    P_IK_ON, P_IK_KIT, P_IK_PAT, P_IK_LVL, P_IK_REV,
+    P_IK_PROB, P_IK_CAOS, P_IK_EVOL, P_IK_RAFF,
+    P_SC_CHAIN, P_SC_BARS,
     NPARAM
 };

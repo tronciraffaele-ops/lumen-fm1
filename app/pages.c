@@ -6,6 +6,8 @@
 /* the pages: a page button, the track it belongs to (T_ANY: every track's), and the four parameters K1 .. K4 turn; a
  * button with more than one page steps through them, in PAGE_ORDER, those of the selected track. Numbered as they came
  * (PERFORM and the iPad's FM1Remote have the numbers), new ones last */
+#define FRS_LSEQ (FRS_LEAD && FRS_MIDI_OUT)   /* noctis-bt 3.7: the LEAD's own sequence (app/lseq.c: MIDI's sequencer's
+                                          * second, md_in[1]), its SEQ pages in place of NOT AVAILABLE FOR LEAD */
 enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PARTIELS2, PG_SOUFFLE, PG_SOUFFLE2, PG_GLINT, PG_GLINT2, PG_GLINT3, PG_GDELAY, PG_ARP, PG_SEQ, PG_SEQ2, PG_SEQ3, PG_BASS,
        PG_BASS2,
        PG_BASS3, PG_FORME, PG_MOUVEMENT, PG_LFO1, PG_LFO1T, PG_LFO2, PG_LFO2T, PG_LFO3, PG_LFO3T, PG_HARMONY, PG_GENFX, PG_NUAGE, PG_NUAGE2, PG_NUAGE3, PG_FILTER, PG_TAPE, PG_PUMP, PG_PUMP2, PG_GLOBAL, PG_GLOBAL2,
@@ -16,6 +18,7 @@ enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PART
        PG_CSEND,
        PG_ARP2, PG_BARP2,                /* ARP II: CHANCE, LATCH (3.0) */
        PG_DSEQ, PG_DSEQ2, PG_DSEQ3,      /* the drone's sequence */
+       PG_IKEDA1, PG_IKEDA_EDIT, PG_IKEDA2, PG_IKEDA_TUNE, PG_IKEDA_MUTE, PG_SCCHAIN, PG_NOCTIS_SET, PG_KEYLIGHTS, /* NOCTIS pages */
        PG_NOARP,                         /* ARP with DRONE selected: NOT AVAILABLE FOR DRONE */
        PG_KEYS,                          /* HOME's second: the selected track's HARMONY, NOTES, LATCH, STACK */
        PG_RECORD,                        /* GLO's last: METRONOME, COUNT-IN, TUNE A4 */
@@ -36,6 +39,11 @@ enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PART
        PG_MARP3,                         /* MIDI ARP III (card #172): VELOCITY, after MIDI ARP II */
 #endif
        PG_LINK,                          /* HOME's TRACKS LINK (card #212), after CLOUD SEND: the FM-1's own, as MIDI's */
+       PG_BT,                            /* noctis-bt: GLO's BLUETOOTH, the MIDI devices around (lib/btdev) */
+       PG_DISP,                          /* noctis-bt: GLO's DISPLAY, STYLE and ZOOM */
+#if FRS_LSEQ
+       PG_LSEQ, PG_LSEQ2, PG_LSEQ3,      /* noctis-bt 3.7: the LEAD's SEQ, SEQ II, SEQ III (app/lseq.c), as MIDI's */
+#endif
        NPAGES };
 #if FRS_MIDI_OUT
 #define NPAGES_RIVER PG_MOUT             /* the pages the schema tells (app.c schema_write): MIDI's are the FM-1's alone */
@@ -81,6 +89,28 @@ enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PART
                                           * as TUNE A4, settings_t.keys; no setting, none in the schema), past LEAD CH's */
 #define K_LK0 (K_LINK + 1u)              /* and each track's NO LINK, LINKED: K_LK0 + 0 DRONE, 1 BASS, 2 GLINT, 3 MIDI (the
                                           * engine's LK_* bit), K2 .. K4 the three not followed (app.c page_knob) */
+#define K_IK_VOICE (K_LK0 + 4u)          /* NOCTIS IKEDA WRITE: K1 VOICE (0..7), K2 STEP (1..32), K3 HIT (OFF/ON/ACC), K4 ACT */
+#define K_IK_STEP  (K_LK0 + 5u)
+#define K_IK_HIT   (K_LK0 + 6u)
+#define K_IK_ACT   (K_LK0 + 7u)
+#define K_KEYLEDS  (K_LK0 + 8u)          /* NOCTIS KEY LIGHTS: K1 MODE (TRACK/HARMONY/DRN+BS), K2 SCALE LVL, K3 NOTE LVL, K4 DRUM LVL */
+#define K_LED_SCL  (K_LK0 + 9u)
+#define K_LED_NOTE (K_LK0 + 10u)
+#define K_LED_DRUM (K_LK0 + 11u)
+#define K_IK_TUNE  (K_LK0 + 12u)         /* NOCTIS DRUM TUNE: K2 TUNE (-12..+12 ST), K3 DECAY (25..200%), K4 RESET */
+#define K_IK_DECAY (K_LK0 + 13u)
+#define K_IK_TRST  (K_LK0 + 14u)
+#define K_IK_MALL  (K_LK0 + 15u)         /* NOCTIS DRUM MUTE: K1=KICK ONLY / ALL ON, K3=MUTE TOGGLE */
+#define K_IK_MTOG  (K_LK0 + 16u)
+#define K_STYLE    (K_LK0 + 17u)         /* noctis-bt: GLO > DISPLAY, K1 STYLE (CLASSIC, NIGHT, CARBON), K2 ZOOM (the big readout on/off) */
+#define K_ZOOM     (K_LK0 + 18u)
+#define K_VIEW     (K_LK0 + 19u)
+#define K_RECMODE  (K_LK0 + 20u)         /* noctis-bt 3.7: REC MODE, OVERDUB (a take over what is there) or FROM ZERO (the
+                                          * track's steps emptied as the take begins, UNDO TAKE has them): app.c recmode */
+#define K_LS0      (K_LK0 + 21u)         /* noctis-bt 3.7: the LEAD's SEQ knobs, MIDI's (K_MD0 + i) for the LEAD (lseq.c) */
+#define K_LSN      (K_LS0 + 22u)         /* noctis-bt: DISPLAY K3, VIEW: PARAM (il parametro grande) o PAGE (la pagina e i suoi quattro) */
+#define K_SQARPX   (K_LSN)               /* noctis-bt 3.9: AURA ARP II's K3, PER STEP: SEQ and ARP both on, the arpeggio's steps to
+                                          * each of the sequence's, 1 .. 4 (the engine's sq_arpx, the scene's: lseq.c) */
 #if FRS_LEAD
 typedef uint16_t prm_t;                  /* a setting's number on a page, the one turned last: past 255 with LEAD's (card #144) */
 #else
@@ -93,7 +123,7 @@ typedef struct {
     prm_t p[4];
 } page_t;
 static const page_t PAGES[NPAGES] = {
-    [PG_SON] = {"SOUND", B_HOME, T_ANY, {P_CHOEUR, P_PARTIELS, P_SOUFFLE, P_CHALEUR}},
+    [PG_SON] = {"NOCTIS", B_HOME, T_ANY, {P_IK_LVL, P_MX_DRONE, P_MX_GLINT, P_MX_BASS}},
     [PG_DRONE] = {"DRONE TONE", B_EDIT, 0, {P_DR_PRESET, P_TIMBRE, P_ESPACE, P_DR_FULL}},
     [PG_MOUVEMENT] = {"DRONE MOTION", B_EDIT, 0, {P_MOUVEMENT, P_VITESSE, P_MAREE, P_PERIODE}},   /* EDIT's second on DRONE */
     [PG_CHOEUR] = {"CHOIR", B_EDIT, 0, {P_CHOEUR, P_DESACCORD, P_FILTRE, P_CHALEUR}},
@@ -103,15 +133,15 @@ static const page_t PAGES[NPAGES] = {
     [PG_PARTIELS2] = {"PARTIALS II", B_EDIT, 0, {P_PA_EVOLVE, P_PA_BEAT, P_PA_FORMANT, P_PA_PEAK}},
     [PG_SOUFFLE] = {"BREATH", B_EDIT, 0, {P_SOUFFLE, P_RESONANCE, P_COULEUR, P_ECART}},
     [PG_SOUFFLE2] = {"BREATH II", B_EDIT, 0, {P_BR_GRAIN, P_BR_PITCH, P_BR_TONE, P_BR_AIR}},
-    [PG_GLINT] = {"GLINT I", B_EDIT, 1, {P_GL_PRESET, P_GL_LEVEL, P_GL_BRIGHT, P_GL_RATIO}},
-    [PG_GLINT2] = {"GLINT II", B_EDIT, 1, {P_GL_OCTAVE, P_GL_PING, P_GL_VIBRATO, P_GL_VIB_AUTO}},
-    [PG_GLINT3] = {"GLINT ADSR", B_ENV, 1, {P_GL_ATTACK, P_GL_DECAY, P_GL_SUSTAIN, P_GL_RELEASE}},   /* (ui.c adsr_scope) */
-    [PG_GDELAY] = {"GLINT DELAY", B_EDIT, 1, {P_GD_TIME, P_GD_FB, P_GD_MIX, P_GL_SPACE}},   /* and the reverb */
-    [PG_ARP] = {"GLINT ARP", B_ARP, 1, {K_ARP, P_ARP_MODE, P_ARP_RATE, P_ARP_RANGE}},
-    [PG_ARP2] = {"GLINT ARP II", B_ARP, 1, {P_ARP_CHANCE, P_GA_LATCH, NPARAM, NPARAM}},
-    [PG_SEQ] = {"GLINT SEQ", B_SEQ, 1, {K_SEQ, P_SQ_LEN, P_ARP_RATE, P_SQ_GATE}},
-    [PG_SEQ2] = {"GLINT SEQ II", B_SEQ, 1, {P_SQ_STEP, P_SQ_NOTE, P_SQ_NLEN, P_SQ_ACC}},   /* the steps (RECORD: REC's) */
-    [PG_SEQ3] = {"GLINT SEQ III", B_SEQ, 1, {P_ARP_CHANCE, P_SQ_TRANS, P_SQ_UNDO, NPARAM}},
+    [PG_GLINT] = {"AURA I", B_EDIT, 1, {P_GL_PRESET, P_GL_LEVEL, P_GL_BRIGHT, P_GL_RATIO}},
+    [PG_GLINT2] = {"AURA II", B_EDIT, 1, {P_GL_OCTAVE, P_GL_PING, P_GL_VIBRATO, P_GL_VIB_AUTO}},
+    [PG_GLINT3] = {"AURA ADSR", B_ENV, 1, {P_GL_ATTACK, P_GL_DECAY, P_GL_SUSTAIN, P_GL_RELEASE}},   /* (ui.c adsr_scope) */
+    [PG_GDELAY] = {"AURA DELAY", B_EDIT, 1, {P_GD_TIME, P_GD_FB, P_GD_MIX, P_GL_SPACE}},   /* and the reverb */
+    [PG_ARP] = {"AURA ARP", B_ARP, 1, {K_ARP, P_ARP_MODE, P_ARP_RATE, P_ARP_RANGE}},
+    [PG_ARP2] = {"AURA ARP II", B_ARP, 1, {P_ARP_CHANCE, P_GA_LATCH, K_SQARPX, NPARAM}},
+    [PG_SEQ] = {"AURA SEQ", B_SEQ, 1, {K_SEQ, P_SQ_LEN, P_ARP_RATE, P_SQ_GATE}},
+    [PG_SEQ2] = {"AURA SEQ II", B_SEQ, 1, {P_SQ_STEP, P_SQ_NOTE, P_SQ_NLEN, P_SQ_ACC}},   /* the steps (RECORD: REC's) */
+    [PG_SEQ3] = {"AURA SEQ III", B_SEQ, 1, {P_ARP_CHANCE, P_SQ_TRANS, P_SQ_UNDO, K_RECMODE}},
     [PG_BASS] = {"BASS I", B_EDIT, 2, {P_BS_MODEL, P_BS_LEVEL, P_BS_FILTER, P_BS_RESO}},
     [PG_BASS2] = {"BASS II", B_EDIT, 2, {P_BS_OCTAVE, P_BS_GLIDE, P_BS_PULSE, P_BS_SPACE}},
     [PG_BASS3] = {"BASS ADSR", B_ENV, 2, {P_BS_ATTACK, P_BS_DECAY, P_BS_SUSTAIN, P_BS_RELEASE}},   /* (ui.c adsr_scope) */
@@ -120,16 +150,32 @@ static const page_t PAGES[NPAGES] = {
     [PG_BARP2] = {"BASS ARP II", B_ARP, 2, {P_BA_CHANCE, P_BA_LATCH, NPARAM, NPARAM}},
     [PG_BSEQ] = {"BASS SEQ", B_SEQ, 2, {K_SEQ, P_BQ_STEPS, P_BQ_LEN, P_BQ_GATE}},
     [PG_BSEQ2] = {"BASS SEQ II", B_SEQ, 2, {P_BQ_STEP, P_BQ_NOTE, P_BQ_NLEN, P_BQ_ACC}},   /* the steps (RECORD: REC's) */
-    [PG_BSEQ3] = {"BASS SEQ III", B_SEQ, 2, {P_BA_CHANCE, P_BQ_TRANS, P_BQ_UNDO, NPARAM}},
+    [PG_BSEQ3] = {"BASS SEQ III", B_SEQ, 2, {P_BA_CHANCE, P_BQ_TRANS, P_BQ_UNDO, K_RECMODE}},
     [PG_DSEQ] = {"DRONE SEQ", B_SEQ, 0, {P_DQ_ON, P_DQ_LEN, P_DQ_RATE, P_DQ_GATE}},
     [PG_DSEQ2] = {"DRONE SEQ II", B_SEQ, 0, {P_DQ_STEP, P_DQ_NOTES, P_DQ_NLEN, P_KY_DR_STACK}},   /* (no ACCENT: KEYS' STACK, at hand) */
-    [PG_DSEQ3] = {"DRONE SEQ III", B_SEQ, 0, {P_DQ_CHANCE, P_DQ_TRANS, P_DQ_UNDO, NPARAM}},
+    [PG_DSEQ3] = {"DRONE SEQ III", B_SEQ, 0, {P_DQ_CHANCE, P_DQ_TRANS, P_DQ_UNDO, K_RECMODE}},
+    [PG_IKEDA1] = {"DRUM", B_SEQ, T_ANY, {P_IK_ON, P_IK_KIT, P_IK_PAT, P_IK_LVL}},
+    [PG_IKEDA_EDIT] = {"DRUM WRITE", B_SEQ, T_ANY, {K_IK_VOICE, K_IK_STEP, K_IK_HIT, K_IK_ACT}},
+    [PG_IKEDA2] = {"DRUM EVOLVE", B_ARP, T_ANY, {P_IK_REV, P_IK_PROB, P_IK_CAOS, P_IK_EVOL}},
+    [PG_IKEDA_TUNE] = {"DRUM TUNE", B_ENV, T_ANY, {K_IK_VOICE, K_IK_TUNE, K_IK_DECAY, K_IK_TRST}},
+    [PG_IKEDA_MUTE] = {"DRUM MUTE", B_EDIT, T_ANY, {K_IK_MALL, K_IK_VOICE, K_IK_MTOG, NPARAM}},
+    [PG_SCCHAIN] = {"SCENE CHAIN", B_SEQ, T_ANY, {P_SC_CHAIN, P_SC_BARS, P_TEMPO, P_MORPH}},
+    [PG_KEYLIGHTS] = {"KEY LIGHTS", B_GLO, T_ANY, {K_KEYLEDS, K_LED_SCL, K_LED_NOTE, K_LED_DRUM}},
+    [PG_BT] = {"BLUETOOTH", B_GLO, T_ANY, {NPARAM, NPARAM, NPARAM, NPARAM}},   /* noctis-bt: K1 sceglie, SAVE collega */
+    [PG_DISP] = {"DISPLAY", B_GLO, T_ANY, {K_STYLE, K_ZOOM, K_VIEW, NPARAM}},
+#if FRS_LSEQ                             /* noctis-bt 3.7: the LEAD's SEQ, as MIDI's (MD_* knobs, the LEAD's own) */
+    [PG_LSEQ] = {"LEAD SEQ", B_SEQ, 3, {K_SEQ, K_LS0 + 6u, K_LS0 + 2u, K_LS0 + 7u}},    /* SEQ LENGTH, RATE, GATE */
+    [PG_LSEQ2] = {"LEAD SEQ II", B_SEQ, 3, {K_LS0 + 9u, K_LS0 + 10u, K_LS0 + 11u, K_LS0 + 12u}},   /* STEP, NOTE, LENGTH,
+                                                                                                * ACCENT */
+    [PG_LSEQ3] = {"LEAD SEQ III", B_SEQ, 3, {K_LS0 + 4u, K_LS0 + 8u, K_LS0 + 13u, K_RECMODE}},   /* CHANCE, TRANSPOSE,
+                                                                                                * UNDO TAKE, REC MODE */
+#endif   /* noctis-bt: stile delle pagine e riquadro grande */
+    [PG_NOCTIS_SET] = {"NOCTIS SETUP", B_GLO, T_ANY, {P_METRO, P_COUNT_IN, P_TEMPO, K_RECMODE}},
     [PG_NOARP] = {"DRONE ARP", B_ARP, 0, {NPARAM, NPARAM, NPARAM, NPARAM}},
     [PG_KEYS] = {"KEYS", B_HOME, T_ANY, {NPARAM, NPARAM, NPARAM, NPARAM}},   /* (the selected track's: app.c page_knob) */
     [PG_SCREEN] = {"SCREEN", B_GLO, T_ANY, {P_ANIM, P_SAVER, K_IDLE, K_HEAD}},   /* (SCREENSAVER: app.c saver) */
     [PG_ROUTING] = {"ROUTING", B_GLO, T_ANY, {P_FL_PRE, P_TP_PRE, P_PUMP_CLOUD, P_SPEAKER}},   /* (SPK/JACK: the settings') */
-    [PG_RECORD] = {"RECORD", B_GLO, T_ANY, {P_METRO, P_COUNT_IN, K_TUNE, NPARAM}},   /* (TUNE A4: the device's, as the
-                                                                                    * metronome is) */
+    [PG_RECORD] = {"RECORD", B_GLO, T_ANY, {P_METRO, P_COUNT_IN, K_TUNE, K_RECMODE}},   /* TUNE A4 isolated safely here */
     [PG_FORME] = {"DRONE SHAPE", B_ENV, 0, {P_ATTAQUE, P_RELACHE, P_PRESSION, P_VELOCITE}},
     [PG_LFO1] = {"LFO 1", B_LFO, T_ANY, {P_L1_SHAPE, P_L1_RATE, P_L1_DEPTH, P_L1_POL}},
     [PG_LFO1T] = {"LFO 1 TARGETS", B_LFO, T_ANY, {P_L1_T1, P_L1_T2, P_L1_T3, P_L1_T4}},
@@ -197,7 +243,7 @@ static const page_t PAGES[NPAGES] = {
     [PG_MSEQ] = {"MIDI SEQ", B_SEQ, T_MIDI, {K_SEQ, K_MD0 + 6u, K_MD0 + 2u, K_MD0 + 7u}},    /* SEQ LENGTH, RATE, GATE */
     [PG_MSEQ2] = {"MIDI SEQ II", B_SEQ, T_MIDI, {K_MD0 + 9u, K_MD0 + 10u, K_MD0 + 11u, K_MD0 + 12u}},   /* STEP, NOTE,
                                                                                         * LENGTH, ACCENT */
-    [PG_MSEQ3] = {"MIDI SEQ III", B_SEQ, T_MIDI, {K_MD0 + 4u, K_MD0 + 8u, K_MD0 + 13u, NPARAM}},   /* CHANCE,
+    [PG_MSEQ3] = {"MIDI SEQ III", B_SEQ, T_MIDI, {K_MD0 + 4u, K_MD0 + 8u, K_MD0 + 13u, K_RECMODE}},   /* CHANCE,
                                                                                         * TRANSPOSE, UNDO TAKE */
 #if LD_CH_PAGE
     [PG_MIDI2] = {"MIDI II", B_GLO, T_ANY, {K_CLKOUT, P_TRANSPORT, K_NOUT, P_CLOCK}},   /* (TRANSPORT: the engine's,
@@ -234,19 +280,34 @@ static const char *pd_name(uint32_t p) { return p == P_TP_PRE ? lofi_name(0) + 5
 #else
 #define MD_(...)
 #endif
+#if FRS_LSEQ                             /* noctis-bt 3.7: the LEAD's SEQ pages (LQ_) in place of NOT AVAILABLE (LN_) */
+#define LQ_(...) , __VA_ARGS__
+#define LN_(...)
+#else
+#define LQ_(...)
+#define LN_(...) LD_(__VA_ARGS__)
+#endif
 /* the order a button's taps go through its pages, and SELECT with the button held */
 static const uint8_t PAGE_ORDER[NPAGES] = {
-    PG_SON, PG_KEYS, PG_MIXER, PG_CSEND, PG_LINK,
-    PG_DRONE, PG_MOUVEMENT, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PARTIELS2, PG_SOUFFLE, PG_SOUFFLE2,
+    /* HOME: Dashboard -> Mixer -> Keys -> Cloud Send -> Links (most useful first!) */
+    PG_SON, PG_MIXER, PG_KEYS, PG_CSEND, PG_LINK,
+    /* EDIT: DRUM MUTE (1-tap on DRUM), then synth EDIT pages */
+    PG_IKEDA_MUTE, PG_DRONE, PG_MOUVEMENT, PG_CHOEUR, PG_PARTIELS, PG_SOUFFLE, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS2, PG_SOUFFLE2,
     PG_GLINT, PG_GLINT2, PG_GDELAY, PG_BASS, PG_BASS2, PG_BDRIVE LD_(PG_LEAD, PG_LEAD2, PG_LEAD3, PG_LDELAY) MD_(PG_MOUT),
-    PG_FORME, PG_GLINT3, PG_BASS3 LD_(PG_LADSR, PG_LFENV) MD_(PG_MNOENV),
-    PG_NOARP, PG_ARP, PG_ARP2, PG_BARP, PG_BARP2 LD_(PG_LNOARP) MD_(PG_MARP, PG_MARP2, PG_MARP3),
-    PG_DSEQ, PG_DSEQ2, PG_DSEQ3, PG_SEQ, PG_SEQ2, PG_SEQ3, PG_BSEQ, PG_BSEQ2, PG_BSEQ3 LD_(PG_LNOSEQ)
-    MD_(PG_MSEQ, PG_MSEQ2, PG_MSEQ3),
+    /* ENV: DRUM TUNE (1-tap on DRUM), then synth ENV pages */
+    PG_IKEDA_TUNE, PG_FORME, PG_GLINT3, PG_BASS3 LD_(PG_LADSR, PG_LFENV) MD_(PG_MNOENV),
+    /* ARP: DRUM EVOLVE (1-tap on DRUM: REVERB/PROB/CAOS/EVOLVI), then synth ARP pages */
+    PG_IKEDA2, PG_NOARP, PG_ARP, PG_ARP2, PG_BARP, PG_BARP2 LD_(PG_LNOARP) MD_(PG_MARP, PG_MARP2, PG_MARP3),
+    /* SEQ: DRUM -> DRUM WRITE on DRUM, then synth SEQ pages */
+    PG_IKEDA1, PG_IKEDA_EDIT,
+    PG_DSEQ, PG_DSEQ2, PG_DSEQ3, PG_SEQ, PG_SEQ2, PG_SEQ3, PG_BSEQ, PG_BSEQ2, PG_BSEQ3 LD_(PG_LNOSEQ) LQ_(PG_LSEQ, PG_LSEQ2, PG_LSEQ3)
+    MD_(PG_MSEQ, PG_MSEQ2, PG_MSEQ3), PG_SCCHAIN,
     PG_LFO1, PG_LFO1T, PG_LFO2, PG_LFO2T, PG_LFO3, PG_LFO3T,
     PG_HARMONY,
-    PG_GENFX, PG_NUAGE, PG_NUAGE2, PG_NUAGE3, PG_FILTER, PG_TAPE, PG_TAPE2, PG_PUMP, PG_PUMP2,
-    PG_GLOBAL, PG_GLOBAL2 MD_(PG_MIDI2), PG_MASTER, PG_EQ, PG_EQ2, PG_ROUTING, PG_SCREEN, PG_RECORD,
+    /* FX: Main FX first (GenFX, Cloud, Shimmer, Filter, Tape, Pump), secondary II pages last */
+    PG_GENFX, PG_NUAGE, PG_NUAGE3, PG_FILTER, PG_TAPE, PG_PUMP, PG_NUAGE2, PG_TAPE2, PG_PUMP2,
+    /* GLO: Daily controls first (Global, Key Lights, Setup, MIDI, Routing), rare pages last (EQ, Mastering, Screen, Tune A4) */
+    PG_GLOBAL, PG_KEYLIGHTS, PG_NOCTIS_SET, PG_GLOBAL2 MD_(PG_MIDI2), PG_BT, PG_DISP, PG_ROUTING, PG_EQ, PG_EQ2, PG_MASTER, PG_SCREEN, PG_RECORD,
     PG_SAVE, PG_SAVEAS, PG_SCENES,
 };
 /* an ENV page's ATTACK SHAPE (card #122): OCT- held, its K1 (K_SHAPE) turns it in place of the ATTACK there: the
@@ -274,7 +335,7 @@ static const uint8_t TRACK_PAGES[][NTRK_COL] = {
 #if FRS_MIDI_OUT
     {PG_NOARP, PG_ARP2, PG_BARP2 LD_(PG_LNOARP), PG_MARP3},   /* (MIDI ARP III: the others' second) */
 #endif
-    {PG_DSEQ, PG_SEQ, PG_BSEQ LD_(PG_LNOSEQ) MD_(PG_MSEQ)},
-    {PG_DSEQ2, PG_SEQ2, PG_BSEQ2 LD_(PG_LNOSEQ) MD_(PG_MSEQ2)},
-    {PG_DSEQ3, PG_SEQ3, PG_BSEQ3 LD_(PG_LNOSEQ) MD_(PG_MSEQ3)},
+    {PG_DSEQ, PG_SEQ, PG_BSEQ LN_(PG_LNOSEQ) LQ_(PG_LSEQ) MD_(PG_MSEQ)},
+    {PG_DSEQ2, PG_SEQ2, PG_BSEQ2 LN_(PG_LNOSEQ) LQ_(PG_LSEQ2) MD_(PG_MSEQ2)},
+    {PG_DSEQ3, PG_SEQ3, PG_BSEQ3 LN_(PG_LNOSEQ) LQ_(PG_LSEQ3) MD_(PG_MSEQ3)},
 };

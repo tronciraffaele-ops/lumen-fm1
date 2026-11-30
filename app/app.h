@@ -10,6 +10,7 @@
 #define APP_SPLASH_RGB RGB(150, 190, 220)
 #define APP_PALETTE 2                    /* CYAN: the screen's steps (gfx.c PALETTES) */
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
+#define APP_BTDEV                        /* noctis-bt: OCT+ e REC cerca e sceglie il dispositivo MIDI Bluetooth (lib/btdev.h) */
 #define APP_TOUCH                        /* velocity and pressure from the keys (lib/touch.h) */
 #define APP_SMK_MASTER_APP               /* the SMK-37: MASTER the app's (app.c k8_master: K8, plat_enc_free; never saved),
                                           * K5 PRESETS; fader 4 MIXER's LEAD (Styves) */
@@ -62,13 +63,13 @@ void app_midi_raw(uint32_t pkt);
 #define APP_BATTERY_RAW                 /* plat_battery_raw: the divider's reading, the main loop's slow average */
 #define APP_HOST_BATT_RAW 0              /* the simulator: no battery until its script says (battery N) */
 #define APP_BATT_RAW_4V2 651             /* the battery's divider (plat_battery_raw) at 4.20 V, the header's battery's scale
-                                          * (app.c batt): a first guess (a divider in two halves, the converter's 3.3 V)
+                                          * (app.c nbatt): a first guess (a divider in two halves, the converter's 3.3 V)
                                           * until an FM-1 full on USB says (Perform's BATTERY, its raw reading:
                                           * design/perform/scripts/fm1_listen.py) */
-#define APP_TAGLINE "DRONE TEXTURES FROZEN IN MOTION"
-#define APP_AUTHOR "by Styves Goupil"
-#define APP_SITE "frasilsynth.com"               /* the logo's screen, up in the sky */
-#define APP_SITE_NOTE "SCENES MANAGER & EDITOR"
+#define APP_TAGLINE "DRONE // GLITCH // MATRIX"
+#define APP_AUTHOR "NOCTIS LAB // FM-1"
+#define APP_SITE "NOCTIS OS"                     /* the logo's screen, up in the sky */
+#define APP_SITE_NOTE "32-STEP DRUM + DRONE ENGINE"
 /* the store: the app's objects and the panel calibration (the platform's), and their flash offsets. The scenes'
  * bass sequences apart (OBJ_BSEQ: the sixteen scenes no longer fit one object), in the free pair under the scenes; their
  * drone sequences (3.0) apart again (OBJ_DSEQ), in the free pair under that one; the player's presets (OBJ_UPRE, 3.0) in
@@ -80,8 +81,9 @@ void app_midi_raw(uint32_t pkt);
  * at PLAT_GLOB: the FM-1's 0xFC000, the SMK-37's 0xEB000 (card #111: its map's), the rest the same on both */
 /* each scene's MIDI arpeggio and sequence (card #169: app/mseq.c md_*) in the next pair under the LEAD's (0xCE000, inside
  * the data area on both boards) */
-enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_SCENES, OBJ_BSEQ, OBJ_DSEQ, OBJ_UPRE, OBJ_NAMES, OBJ_LEAD, OBJ_MSEQ, OBJ_NOBJ };
-#define APP_STORE_MAP {PLAT_GLOB, 0xDC000u, 0xDA000u, 0xD8000u, 0xD6000u, 0xD4000u, 0xD2000u, 0xD0000u, 0xCE000u}
+/* noctis-bt 3.7: each scene's LEAD sequence (app/lseq.c ls_*) in the next pair under BLE's (0xCA000) */
+enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_SCENES, OBJ_BSEQ, OBJ_DSEQ, OBJ_UPRE, OBJ_NAMES, OBJ_LEAD, OBJ_MSEQ, OBJ_BLE, OBJ_LSEQ, OBJ_NOBJ };
+#define APP_STORE_MAP {PLAT_GLOB, 0xDC000u, 0xDA000u, 0xD8000u, 0xD6000u, 0xD4000u, 0xD2000u, 0xD0000u, 0xCE000u, 0xCC000u, 0xCA000u}
 /* backup and restore over USB (fm1.toml backup = true: device/backup.c): the settings and the scenes (their bass
  * sequences and their drone sequences too), never the panel's calibration (the unit's). The version stays 1 when a
  * record's layout changes: each object carries its own magic, and a restore reloads it as a boot does (an earlier
@@ -89,7 +91,7 @@ enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_SCENES, OBJ_BSEQ, OBJ_DSEQ, OBJ_UPRE, OBJ_NA
  * the player's presets stay as they are, app_backup_restored writes them back; without OBJ_NAMES: every name its first
  * sixteen characters, as that FRASIL had them, the AMOUNTs +100 %, SWELL 0; 3.0.1's OBJ_NAMES, FRNM: the AMOUNTs, SWELL so). An earlier FRASIL refuses a backup with more objects than it has (3.0:
  * this one's, OBJ_NAMES in it) */
-#define APP_BACKUP_OBJS {OBJ_SETTINGS, OBJ_SCENES, OBJ_BSEQ, OBJ_DSEQ, OBJ_UPRE, OBJ_NAMES, OBJ_LEAD, OBJ_MSEQ}   /* (OBJ_MSEQ:
+#define APP_BACKUP_OBJS {OBJ_SETTINGS, OBJ_SCENES, OBJ_BSEQ, OBJ_DSEQ, OBJ_UPRE, OBJ_NAMES, OBJ_LEAD, OBJ_MSEQ, OBJ_LSEQ}   /* (OBJ_MSEQ:
                                           * each scene's MIDI arpeggio and sequence, card #169; a backup without it: none,
                                           * every scene's MIDI its defaults; the River's model passes it on as given;
                                           * OBJ_LEAD:

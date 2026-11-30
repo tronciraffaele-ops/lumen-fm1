@@ -46,21 +46,10 @@ static const char *md_name(uint32_t i)
     return md_own(i) ? MD_OWN_AS[i - MD_AGATE].name : i == MD_NLEN ? "LENGTH" : PD[MD_AS[i]].name;
 }
 _Static_assert(K_MD0 + NMD == K_MDN, "each of MIDI's knobs a knob number (pages.c K_MDN)");
-static uint8_t md[NMD];
-static uint8_t mseq[SC_SEQ];
-/* KEYS' NOTES on CHORD where the keys play one note all the same: MIDI's on its SEQ (one note a step), the LEAD's on
- * MONO (one voice): why; else 0 */
-static const char *md_notes_why(uint32_t i)
-{
-#if FRS_LEAD
-    if (i == MD_LNOTES)
-        return md[MD_LNOTES] && !st.v[P_LD_MODE] ? "(POLY ONLY)" : 0;
-#endif
-    return i == MD_KNOTES && md[MD_KNOTES] && md[MD_TYPE] == SQT_SEQ ? "(NOT ON SEQ)" : 0;
-}
-static int md_harm_of(uint32_t i) { return i == MD_LNOTES ? md[MD_LHARM] : md[MD_KHARM]; }   /* (NOTES' HARMONY) */
-enum { K_MIDI = 33 };                    /* (a key's kind: MIDI's arpeggio's, as K_LEAD is the LEAD's) */
-static struct {
+/* noctis-bt 3.7: two of them, MIDI's (md_in[0]) and the LEAD's sequence (md_in[1], app/lseq.c): md, mseq and msq are
+ * the one mdi points to, MIDI's but while lseq.c works the LEAD's (MD_AS, LS_DO). The KEYS on MIDI and on the LEAD
+ * (MD_KHARM .. MD_LNOTES) are MIDI's alone, the device's */
+typedef struct {
     uint8_t run;                         /* playing */
     uint8_t wait;                        /* begun: its first step at the grid's next of its RATE (1), or now (2: the top) */
     int8_t pos;                          /* the step playing, -1: none yet */
@@ -78,7 +67,36 @@ static struct {
     uint32_t at;                         /* a knob of theirs turned (the page's lamp), and which */
     uint8_t at_i;
     uint32_t steps;                      /* notes the sequence sent (the tests) */
-} msq = {.pos = -1, .skip = -1, .sounding = -1, .tq = -1};
+} mdsq_t;
+typedef struct {
+    uint8_t v[NMD];                      /* (md) */
+    uint8_t q[SC_SEQ];                   /* (mseq) */
+    mdsq_t s;                            /* (msq) */
+} mdin_t;
+#define MDSQ_INIT {.pos = -1, .skip = -1, .sounding = -1, .tq = -1}
+static mdin_t md_in[1 + FRS_LSEQ] = {{.s = MDSQ_INIT}
+#if FRS_LSEQ
+                                     , {.s = MDSQ_INIT}
+#endif
+};
+static mdin_t *mdi = &md_in[0];
+#define md (mdi->v)
+#define mseq (mdi->q)
+#define msq (mdi->s)
+#define MD_LEADI (&md_in[FRS_LSEQ])     /* (the LEAD's; without the LEAD, MIDI's: never chosen) */
+/* KEYS' NOTES on CHORD where the keys play one note all the same: MIDI's on its SEQ (one note a step), the LEAD's on
+ * MONO (one voice): why; else 0 */
+static const char *md_notes_why(uint32_t i)
+{
+#if FRS_LEAD
+    if (i == MD_LNOTES)
+        return md[MD_LNOTES] && !st.v[P_LD_MODE] ? "(POLY ONLY)" : 0;
+#endif
+    return i == MD_KNOTES && md[MD_KNOTES] && md[MD_TYPE] == SQT_SEQ ? "(NOT ON SEQ)" : 0;
+}
+static int md_harm_of(uint32_t i) { return i == MD_LNOTES ? md[MD_LHARM] : md[MD_KHARM]; }   /* (NOTES' HARMONY) */
+enum { K_MIDI = 33 };                    /* (a key's kind: MIDI's arpeggio's, as K_LEAD is the LEAD's) */
+
 /* the arpeggio's notes out (card #172): each step's note from the engine (mout_arp_on), out on its time and let go on
  * GATE's, here (ma_run; the engine's own let-go, half a step, nothing): two at most, an overlap's */
 static struct {
@@ -208,14 +226,30 @@ static void mout_arp_off(int note)       /* (arp_stop: the engine's half step, i
 {
     (void)note;
 }
+#if FRS_LSEQ
+static void ls_release(void);            /* (the LEAD's: app/lseq.c, its note on the LEAD, not out) */
+static void ls_strike(int note, uint32_t vel);
+#endif
 static void md_off(void)                 /* the sequence's note let go */
 {
+#if FRS_LSEQ
+    if (mdi == MD_LEADI) {
+        ls_release();
+        return;
+    }
+#endif
     if (msq.sounding >= 0)
         mout_put(0x80u | msq.sch, (uint32_t)msq.sounding, 0);
     msq.sounding = -1;
 }
 static void md_on(int note, uint32_t vel)
 {
+#if FRS_LSEQ
+    if (mdi == MD_LEADI) {
+        ls_strike(note < 0 ? 0 : note > 127 ? 127 : note, vel);
+        return;
+    }
+#endif
     note = lk_note(LK_MIDI, note < 0 ? 0 : note > 127 ? 127 : note);   /* (TRACKS LINK on MIDI: card #212) */
     if (!mout_room(MO_ROOM_NOTE))
         return;
