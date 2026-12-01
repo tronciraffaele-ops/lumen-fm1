@@ -1967,7 +1967,7 @@ static void header(void)
     } else {                             /* (SAVE's first: as K1 has it) */
         t[0] = 0;
         if (clear_corner() && st.v[st.glint ? P_SQ_REC : st.bass ? P_BQ_REC : P_DQ_REC]) {   /* (a take: the title says which) */
-            text_cat(t, st.glint ? "GLINT " : st.bass ? "BASS " : "DRONE ");
+            text_cat(t, st.glint ? "AURA " : st.bass ? "BASS " : "DRONE ");
             text_cat(t, keys_word());
         }
         xt = fit_text(ML, 8, xr - ML, t[0] ? t : fm.page == PG_SAVE && !sv.load ? "SAVE" : page_name(fm.page),
@@ -2076,7 +2076,7 @@ static const char *cell_name(int p)
         return "LEAD";
 #endif
     if (fm.page == PG_CSEND)
-        return p == P_ESPACE ? "DRONE" : p == P_GL_SPACE ? "GLINT" : "BASS";
+        return p == P_ESPACE ? "DRONE" : p == P_GL_SPACE ? "AURA" : "BASS";
 #if FRS_LEAD
     if (fm.page == PG_NUAGE3 && (p == P_MX_CLOUD || p == P_PN_CLOUD))   /* (the cloud's return and its PAN, there) */
         return p == P_MX_CLOUD ? "LEVEL" : "PAN";
@@ -2313,7 +2313,7 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
     }
     if (p >= (int)K_LINK && p <= (int)K_LK0 + 3) {   /* TRACKS LINK's (card #212): FOLLOW DRONE, BASS; a track NO LINK,
                                                        * LINKED */
-        static const char *const LK_NAME[4] = {"DRONE", "BASS", "GLINT", "MIDI"};
+        static const char *const LK_NAME[4] = {"DRONE", "BASS", "AURA", "MIDI"};
         int t = p - (int)K_LK0, on = p == (int)K_LINK ? lk.follow : (int)(lk.bits >> t & 1u);
         const char *v = p == (int)K_LINK ? (on ? "BASS" : "DRONE") : on ? "LINKED" : "NO LINK";
         hot = link_hot((uint32_t)p);
@@ -4380,7 +4380,7 @@ static void into_text(char *t)
 
 static void save_what(void)
 {
-    static const char *const W[4 + FRS_LEAD] = {"SCENE", "DRONE PRESET", "GLINT PRESET", "BASS PRESET",
+    static const char *const W[4 + FRS_LEAD] = {"SCENE", "DRONE PRESET", "AURA PRESET", "BASS PRESET",
 #if FRS_LEAD
                                                 "LEAD PRESET"
 #endif
@@ -4994,7 +4994,7 @@ static int kinfo(uint32_t p, kinfo_t *K)
         return 1;
     }
     if (p >= K_LINK && p <= K_LK0 + 3u) {
-        static const char *const LK_NAME[4] = {"DRONE", "BASS", "GLINT", "MIDI"};
+        static const char *const LK_NAME[4] = {"DRONE", "BASS", "AURA", "MIDI"};
         int t = (int)p - (int)K_LK0, on = p == K_LINK ? lk.follow : (int)(lk.bits >> t & 1u);
         K->name = p == K_LINK ? "FOLLOW" : LK_NAME[t];
         kv_set(K, p == K_LINK ? (on ? "BASS" : "DRONE") : on ? "LINKED" : "NO LINK");
@@ -6435,7 +6435,7 @@ static void name_screen(void)
     int32_t x0 = MR - w + 1, y0 = 188;
     t[0] = 0;
     if (nm.flow && sv.what) {
-        static const char *const W[3 + FRS_LEAD] = {"DRONE PRESET", "GLINT PRESET", "BASS PRESET",
+        static const char *const W[3 + FRS_LEAD] = {"DRONE PRESET", "AURA PRESET", "BASS PRESET",
 #if FRS_LEAD
                                                     "LEAD PRESET"
 #endif
@@ -6601,19 +6601,74 @@ static void tgt_boxes(uint32_t first)
 
 /* SCINTILLA: an LFO's TARGET as a roller, as the other pages show a value: the one chosen large in the middle, in its
  * track's colour, framed; its section above (DRONE, CHOIR ..); two before and two after it smaller; its place under */
-static int32_t tgt_head_of(uint32_t i)   /* the section place i is in, -1: none (OFF) */
+static const char *tgt_short(const char *t)   /* a TARGET's name without its section's two letters ("CH DETUNE": DETUNE) */
 {
+    static const char *const PRE[] = {"CH ", "PA ", "BR ", "AU ", "BS ", "LD ", "MS "};
     uint32_t k;
-    int32_t h = -1;
-    for (k = 0; k < NG_TPAGES * NG_PER; k++) {
-        int32_t sl = TGT_SLOTS[k];
-        if (sl < TH_NONE)
-            h = -sl - 2;
-        else if (sl >= 0 && !i--)
-            return sl == 0 ? -1 : h;
-    }
-    return h;
+    for (k = 0; k < sizeof PRE / sizeof PRE[0]; k++)
+        if (t[0] == PRE[k][0] && t[1] == PRE[k][1] && t[2] == ' ' && t[3])
+            return t + 3;
+    return t;
 }
+static void tgt_section_roller(uint32_t v, uint16_t fc)
+{
+    static const int32_t Y[5] = {64, 86, 0, 162, 184};
+    const uint16_t HC[] = TGT_HC;
+    int32_t h = tgt_head_of(v), k, hp = -1, hn = -1;
+    uint32_t i, first = 0, cnt = 0, at = 0;
+    char t[24], pos[24];
+    for (i = 0; i < NLFO_TGT; i++) {     /* (the section's places: its first, how many, where v is) */
+        int32_t hi = tgt_head_of(i);
+        if (hi == h) {
+            if (!cnt)
+                first = i;
+            if (i == v)
+                at = cnt;
+            cnt++;
+        } else if (hi >= 0 && cnt == 0 && hi != h) {
+            hp = hi;                     /* (the last section before it) */
+        } else if (hi >= 0 && cnt && hn < 0 && hi != h) {
+            hn = hi;
+        }
+    }
+    if (h < 0) {                         /* OFF: the first section next */
+        hp = -1;
+        hn = tgt_head_of(1);
+    }
+    /* the sections: this one large, the one before and after it small at the sides */
+    text_c(120, 36, &FONT_B, h >= 0 ? tgt_head((uint32_t)h) : "NO TARGET", h >= 0 ? HC[h] : C_FOG, 1);
+    if (hp >= 0)
+        text_t(ML, 40, &FONT_XS, tgt_head((uint32_t)hp), mix565(C_BG, HC[hp], 16), 1);
+    if (hn >= 0)
+        text_r(MR, 40, &FONT_XS, tgt_head((uint32_t)hn), mix565(C_BG, HC[hn], 16), 1);
+    hline(ML + 8, MR - 8, 56, C_STEEL);
+    for (k = -2; k <= 2; k++) {
+        int32_t j = (int32_t)v + k;
+        if (j < 0 || j >= (int32_t)NLFO_TGT || tgt_head_of((uint32_t)j) != h)
+            continue;
+        list_name(ng.p, (uint32_t)j, t);
+        if (!k) {
+            const char *nm = tgt_short(t);
+            const felucca_font_t *f = text_w(&FONT_L, nm) <= 212 ? &FONT_L : &FONT_M;
+            cv_rect(ML + 4, 108 - oy, MR - ML - 7, 46, mix565(C_BG, fc, 6));
+            hline(ML + 4, MR - 4, 108, fc);
+            hline(ML + 4, MR - 4, 153, fc);
+            text_c(120, 115, f, nm, tgt_col(tgt_at((uint32_t)j)), 0);
+        } else {
+            text_c(120, Y[k + 2], &FONT_B, tgt_short(t), mix565(C_BG, tgt_col(tgt_at((uint32_t)j)), k == -1 || k == 1 ? 22 : 12), 1);
+        }
+    }
+    pos[0] = 0;
+    if (h >= 0) {
+        int_text((int32_t)at + 1, pos);
+        text_cat(pos, " / ");
+        int_text((int32_t)cnt, pos + strlen_(pos));
+    }
+    text_c(120, 204, &FONT_XS, pos, C_FOG, 1);
+    text_c(120, 218, &FONT_XS, CN_OCTDN " " CN_OCTUP ": SECTION", C_SLATE, 1);
+    (void)first;
+}
+
 static void tgt_roller(uint32_t p, uint32_t v, uint32_t n, uint16_t fc, int tg, int none)   /* (SCINTILLA: setting p
                                           * at place v of its n; an LFO TARGET's sections when tg; none: its first no
                                           * choice, not counted) */
@@ -6624,6 +6679,11 @@ static void tgt_roller(uint32_t p, uint32_t v, uint32_t n, uint16_t fc, int tg, 
     char t[24], at[16];
     const pord_t *o = tg ? 0 : ord_of(p);    /* (SCINTILLA: presets and kits in families: their order, their family) */
     uint32_t pos = o ? ord_pos(o, v) : v;
+    if (tg) {                            /* SCINTILLA: an LFO's TARGET in two steps: its section (OCT-, OCT+), then in
+                                          * it; the section's neighbours only, their names without its two letters */
+        tgt_section_roller(v, fc);
+        return;
+    }
     if (o) {
         n = o->n;
         text_c(120, 38, &FONT_S, ORD_FAM[o->fam[pos]], track_col(), 2);

@@ -212,7 +212,7 @@ static void sp_knob_at(uint32_t pg, uint32_t p, uint32_t x, int now)
     }
 #endif
     if (p >= K_LINK && p <= K_LK0 + 3u) {   /* TRACKS LINK's (card #212), as the screen writes them */
-        static const char *const N[4] = {"DRONE ", "BASS ", "GLINT ", "MIDI "};
+        static const char *const N[4] = {"DRONE ", "BASS ", "AURA ", "MIDI "};
         uint32_t on = now ? (p == K_LINK ? lk.follow : lk.bits >> (p - K_LK0) & 1u) : x;
         sp_add(p == K_LINK ? "FOLLOW " : N[p - K_LK0]);
         sp_add(p == K_LINK ? (on ? "BASS" : "DRONE") : on ? "LINKED" : "NO LINK");
@@ -288,7 +288,7 @@ static void sp_knob_at(uint32_t pg, uint32_t p, uint32_t x, int now)
     if (p == P_TEMPO && now && ext_bpm())
         sp_add("EXTERNAL TEMPO");
     else if (pg == PG_CSEND && (p == P_ESPACE || p == P_GL_SPACE || p == P_BS_SPACE))   /* (its three, not the hands) */
-        sp_add(p == P_ESPACE ? "DRONE SEND" : p == P_GL_SPACE ? "GLINT SEND" : "BASS SEND");
+        sp_add(p == P_ESPACE ? "DRONE SEND" : p == P_GL_SPACE ? "AURA SEND" : "BASS SEND");
     else
         sp_add(p == P_DQ_ON ? "SEQUENCER" : pd_name(p));   /* (DRONE SEQ's ON: its title says SEQ) */
     sp_add(" ");
@@ -436,7 +436,7 @@ static void sp_title(uint32_t pg)
 /* SAVE's two pages: what K1 and K2 choose */
 static void sp_saveas(int what, int into)
 {
-    static const char *const W[4] = {"SCENE", "DRONE PRESET", "GLINT PRESET", "BASS PRESET"};
+    static const char *const W[4] = {"SCENE", "DRONE PRESET", "AURA PRESET", "BASS PRESET"};
     char t[SC_LONG + 8];
     if (what) {
         sp_add("WHAT: ");
@@ -479,9 +479,9 @@ static void sp_page(int all)
     if (pg == PG_KEYS) {                 /* (the selected track's) */
         sp_comma();
 #if FRS_LEAD
-        sp_add(MOUT_SEL() ? "MIDI" : st.lead ? "LEAD" : st.glint ? "GLINT" : st.bass ? "BASS" : "DRONE");
+        sp_add(MOUT_SEL() ? "MIDI" : st.lead ? "LEAD" : st.glint ? "AURA" : st.bass ? "BASS" : "DRONE");
 #else
-        sp_add(st.glint ? "GLINT" : st.bass ? "BASS" : "DRONE");
+        sp_add(st.glint ? "AURA" : st.bass ? "BASS" : "DRONE");
 #endif
     }
     if (pg == PG_SCENES && st.dirty) {
@@ -578,7 +578,7 @@ static void sp_name(uint32_t part)       /* 0: what it is for, the name, the cur
     sp_add("NAME IT");
     sp_comma();
     if (nm.flow && sv.what) {
-        static const char *const W[3] = {"DRONE PRESET", "GLINT PRESET", "BASS PRESET"};
+        static const char *const W[3] = {"DRONE PRESET", "AURA PRESET", "BASS PRESET"};
         sp_add(W[(sv.what - 1u) % 3u]);
         sp_add(" ");
         if (!sv.into)
@@ -742,7 +742,7 @@ static void sp_playing(void)
             sp_comma();
         }
         if (st.v[P_SQ_TYPE] == SQT_SEQ) {
-            sp_add(st.v[P_SQ_REC] ? "GLINT REC" : "GLINT SEQ");
+            sp_add(st.v[P_SQ_REC] ? "AURA REC" : "AURA SEQ");
             sp_comma();
         } else if (st.v[P_SQ_TYPE] == SQT_ARP && arp.n) {
             sp_add(arp.latch ? "ARP LATCH" : "ARP");

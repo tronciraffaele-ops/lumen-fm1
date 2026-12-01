@@ -324,12 +324,12 @@ static const pdesc_t PD[NPARAM] = {
     [P_PUMP_CLOUD] = {"CLOUD PUMP", 1, 1, F_ONOFF},   /* ON: the cloud's return ducked with the drone */
     [P_PN_DRONE] = {"DRONE PAN", 100, 50, F_PAN},     /* L50 .. C .. R50, a balance */
     [P_PN_BASS] = {"BASS PAN", 100, 50, F_PAN},
-    [P_PN_GLINT] = {"GLINT PAN", 100, 50, F_PAN},
+    [P_PN_GLINT] = {"AURA PAN", 100, 50, F_PAN},
     [P_PN_CLOUD] = {"CLOUD PAN", 100, 50, F_PAN},
     [P_GL_VIBRATO] = {"VIBRATO", 127, 50, F_PCTOFF},
     [P_KEYS] = {"KEY MODE", 1, 0, F_KEYS},
     [P_CANAL] = {"DRONE CH", 17, 1, F_TRKCH},   /* a track's MIDI channel: OFF, 1 .. 16, OMNI */
-    [P_CH_GLINT] = {"GLINT CH", 17, 2, F_TRKCH},
+    [P_CH_GLINT] = {"AURA CH", 17, 2, F_TRKCH},
     [P_CH_BASS] = {"BASS CH", 17, 3, F_TRKCH},
     [P_TEMPO] = {"TEMPO", 210, 60, F_BPM},   /* 30 .. 240 BPM */
     [P_FREEZE] = {"FREEZE", 1, 0, F_ONOFF},
@@ -768,12 +768,12 @@ _Static_assert(LFO_T_XM + 6u == NLFO_TGT, "the LFOs' six TARGETs last");
 static const char *const LFO_TGT_NAME[NLFO_TGT] = {"OFF", "TIMBRE", "SPACE", "MOTION", "WARMTH", "CHOIR", "PARTIALS",
                                              "BREATH", "CH DETUNE", "CH FILTER", "CH SHAPE", "CH RESO", "PA TILT", "PA ODD",
                                              "PA STRETCH", "PA EVOLVE", "PA BEAT", "PA FORMANT", "PA PEAK", "BR RESO", "BR COLOR",
-                                             "BR GRAIN", "BR TONE", "BR AIR", "BR SPREAD", "GL LEVEL", "GL BRIGHT", "GL PING",
-                                             "GL SPACE", "DRONE LVL", "GLINT LVL", "BS FILTER", "BS RESO",
-                                             "BS DRIVE", "BASS LVL", "BODY", "GL CHANCE", "SEQ LEN",
+                                             "BR GRAIN", "BR TONE", "BR AIR", "BR SPREAD", "AU LEVEL", "AU BRIGHT", "AU PING",
+                                             "AU SPACE", "DRONE LVL", "AURA LVL", "BS FILTER", "BS RESO",
+                                             "BS DRIVE", "BASS LVL", "BODY", "AU CHANCE", "SEQ LEN",
                                              "SPARKLE", "BLUR", "SINK", "MS CUTOFF", "MS RESO", "DRONE PAN", "BASS PAN",
-                                             "GLINT PAN", "CLOUD PAN", "CH SOFT", "GL ATTACK", "GL DECAY", "GL SUSTAIN",
-                                             "GL RELEASE", "BS ATTACK", "BS DECAY", "BS SUSTAIN",
+                                             "AURA PAN", "CLOUD PAN", "CH SOFT", "AU ATTACK", "AU DECAY", "AU SUSTAIN",
+                                             "AU RELEASE", "BS ATTACK", "BS DECAY", "BS SUSTAIN",
                                              "BS RELEASE", "LOFI SAT", "WOBBLE", "SPEED", "LOFI TONE",
                                              "LOFI NOISE", "DROPOUT"
                                              , "LD FILTER", "LD RESO", "LD WAVE", "LD DETUNE", "LD BREATH", "LD DRIVE",
@@ -1036,7 +1036,7 @@ static const char *const EQ_PRESET_NAME[2u + EQ_NPRESET] = {"OFF", "CUSTOM", "FL
 static const uint8_t EQ_PRESETS[EQ_NPRESET][7] = {
     {24, 24, 24, 59, 64, 39, 90}, {29, 24, 20, 68, 64, 39, 83}, {24, 24, 30, 59, 64, 39, 102}, {24, 17, 24, 59, 34, 39, 90},
     {24, 18, 24, 59, 51, 53, 90}, {30, 22, 29, 51, 64, 24, 96}, {12, 28, 24, 59, 87, 29, 90}};
-static const char *const FL_TRACKS_NAME[7] = {"ALL", "DRONE", "GLINT", "BASS", "DRONE+GLINT", "DRONE+BASS", "GLINT+BASS"};
+static const char *const FL_TRACKS_NAME[7] = {"ALL", "DRONE", "AURA", "BASS", "DRONE+AURA", "DRONE+BASS", "AURA+BASS"};
 
 /* LOFI TAPE II's TAPE SPEED, as the octaves it moves (log2 of its factor), the one mapping (the FM-1, the stream's
  * readers, the iPad's engine; its text, F_TSPEED): X1.00 at 64 exactly (so that a tape from before plays as it did),
@@ -1528,7 +1528,7 @@ static void value_text(int p, uint8_t x, char *b)
         static const char *const KB[4] = {"DRONE", "AURA", "BASS", "LEAD"};
         text_cat(b, KB[x % 4u]);
 #else
-        static const char *const KB[3] = {"DRONE", "GLINT", "BASS"};
+        static const char *const KB[3] = {"DRONE", "AURA", "BASS"};
         text_cat(b, KB[x % 3u]);
 #endif
         break;

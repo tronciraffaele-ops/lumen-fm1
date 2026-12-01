@@ -3917,10 +3917,10 @@ static int len_step_p(int p) { return p == P_SQ_LEN ? P_SQ_STEP : p == P_BQ_STEP
 #define TH_NONE (-1)
 #define TH(n) (-2 - (n))
 #if FRS_LEAD
-static const char *const TGT_HEAD[13] = {"DRONE", "CHOIR", "PARTIALS", "BREATH", "GLINT", "GLINT II", "BASS", "GLOBAL",
+static const char *const TGT_HEAD[13] = {"DRONE", "CHOIR", "PARTIALS", "BREATH", "AURA", "AURA II", "BASS", "GLOBAL",
                                          "LOFI TAPE", "LEAD", "LEAD ENV", "LEAD DELAY", "LFO"};
 #else
-static const char *const TGT_HEAD[10] = {"DRONE", "CHOIR", "PARTIALS", "BREATH", "GLINT", "GLINT II", "BASS", "GLOBAL",
+static const char *const TGT_HEAD[10] = {"DRONE", "CHOIR", "PARTIALS", "BREATH", "AURA", "AURA II", "BASS", "GLOBAL",
                                          "LOFI TAPE", "LFO"};
 #endif
 static const char *tgt_head(uint32_t n) { return n == 8u ? lofi_name(0) : TGT_HEAD[n]; }   /* (LOFI TAPE's: its MEDIA's,
@@ -3965,6 +3965,19 @@ static uint32_t tgt_pos(uint32_t t)      /* number t's place in the list */
             i++;
         }
     return 0;
+}
+static int32_t tgt_head_of(uint32_t i)   /* SCINTILLA: the section place i is in, -1: none (OFF) */
+{
+    uint32_t k;
+    int32_t h = -1;
+    for (k = 0; k < NG_TPAGES * NG_PER; k++) {
+        int32_t sl = TGT_SLOTS[k];
+        if (sl < TH_NONE)
+            h = -sl - 2;
+        else if (sl >= 0 && !i--)
+            return sl == 0 ? -1 : h;
+    }
+    return h;
 }
 static uint32_t tgt_page(uint32_t i)     /* the page place i is on */
 {
@@ -4270,10 +4283,23 @@ static void grid_turn(uint32_t p, uint32_t e, int32_t d)
 static void grid_page(int32_t d)         /* OCT+, OCT-: a page on or back */
 {
     int32_t n = (int32_t)list_n(ng.p), v = (int32_t)ng.v + d * (int32_t)NG_PER;
-    if (PD[ng.p].fmt == F_LTGT) {        /* (the next section's first) */
-        uint32_t to = (uint32_t)clamp((int32_t)tgt_page(ng.v) + d, 0, (int32_t)NG_TPAGES - 1);
-        for (v = 0; v < n - 1 && tgt_page((uint32_t)v) != to; v++)
-            ;
+    if (PD[ng.p].fmt == F_LTGT) {        /* (SCINTILLA: the next section's first, or the one before's; OFF before all) */
+        int32_t h = tgt_head_of(ng.v), i;
+        v = (int32_t)ng.v;
+        if (d > 0) {
+            for (i = (int32_t)ng.v + 1; i < n && tgt_head_of((uint32_t)i) == h; i++)
+                ;
+            v = i < n ? i : (int32_t)ng.v;
+        } else if (h >= 0) {
+            for (i = (int32_t)ng.v; i > 0 && tgt_head_of((uint32_t)(i - 1)) == h; i--)
+                ;                        /* (this section's first) */
+            if (i == (int32_t)ng.v || i == 0) {   /* (at its first already: the one before's first) */
+                int32_t hp = i > 0 ? tgt_head_of((uint32_t)(i - 1)) : -1;
+                for (i = i - 1; i > 0 && tgt_head_of((uint32_t)(i - 1)) == hp; i--)
+                    ;
+            }
+            v = i < 0 ? 0 : i;
+        }
     }
     ng.v = (uint8_t)clamp(v, 0, n - 1);
     ng.due = !ng.pick;
@@ -5554,7 +5580,7 @@ static const uint32_t PAD_TRK[NPAD_TRK] = {PAD_RGB(112, 90, 128), PAD_RGB(1, 20,
 };                                       /* fog, azure, lamp, rose, violet (card #198: no green, the LED's white gone) */
 static void pad_tracks(uint32_t hit, int choice)
 {
-    static const char *const NAME[5] = {"DRONE", "GLINT", "BASS", "LEAD", "MIDI"};
+    static const char *const NAME[5] = {"DRONE", "AURA", "BASS", "LEAD", "MIDI"};
     static uint32_t at[NPAD_TRK];
     static uint8_t down, used;           /* (a bit a pad: down since a hit; its hold done) */
     uint32_t t, cur = (uint32_t)mout_sel_at(), held = plat_pads(), now = plat_ms();
