@@ -6043,16 +6043,18 @@ static void logo_style(float t)
                 uint16_t c = d < 12 ? mix565(C_STEEL, C_LAMP, 32 - d * 2) : C_STEEL;
                 cv_line(120 + (int32_t)(r0 * ca), 104 + (int32_t)(r0 * sa) - oy, 120 + (int32_t)(r1 * ca), 104 + (int32_t)(r1 * sa) - oy, c);
             }
-            text_c(120, 84, &FONT_L, "NOCTIS", bone, 2);
-            text_c(120, 118, &FONT_B, "B T", C_LAMP, 3);
+            text_c(120, 76, &FONT_L, "NOCTIS", bone, 2);
+            text_c(120, 108, &FONT_B, "B T", C_LAMP, 3);
+            text_c(120, 134, &FONT_S, "SCINTILLA", C_ICE, 2);   /* SCINTILLA */
         } else {                         /* NIGHT: una scala a led che respira sotto il nome */
             for (i = 0; i < 28; i++) {
                 float p = 0.5f + 0.5f * sn(t * 0.7f + (float)i * 0.23f);
                 int32_t h = 6 + (int32_t)(40.0f * p);
                 cv_rect(12 + i * 8, 176 - h - oy, 6, h, i % 7 == 3 ? C_RED : mix565(C_BG, C_ICE, 8 + (int32_t)(18.0f * p)));
             }
-            text_c(120, 60, &FONT_L, "NOCTIS", bone, 2);
-            text_c(120, 96, &FONT_B, "B T", C_RED, 3);
+            text_c(120, 44, &FONT_L, "NOCTIS", bone, 2);
+            text_c(120, 78, &FONT_B, "B T", C_RED, 3);
+            text_c(120, 104, &FONT_B, "SCINTILLA", C_LAMP, 3);   /* SCINTILLA */
         }
         text_c(120, 192, &FONT_S, "DRONE  GLITCH  MIDI", C_MIST, 1);
         {
@@ -6067,6 +6069,12 @@ static void logo_style(float t)
 
 static void logo_scene(float t, int still)
 {
+#if defined PLAT_HOST && !defined PLAT_WEB
+    {                                    /* SCINTILLA: STILE=0|1|2 nel simulatore, per fotografare le tre schermate */
+        const char *e = getenv("STILE");
+        if (e && e[0] >= '0' && e[0] <= '2' && look.style != (uint8_t)(e[0] - '0')) { look.style = (uint8_t)(e[0] - '0'); ui_pal_apply(); }
+    }
+#endif
     if (look.style) {
         logo_style(t);
         return;
@@ -6114,6 +6122,9 @@ static void logo_scene(float t, int still)
                 }
             }
         }
+        /* SCINTILLA: il nome sotto il logo di NOCTIS, su una fascia scura (le barre passano dietro) */
+        cv_rect(ML, 134 - oy, MR - ML + 1, 16, C_BG);
+        text_c(120, 134, &FONT_B, "SCINTILLA", C_LAMP, 3);
         /* Crisp NOCTIS typography */
         text_c(120, 44, &FONT_S, APP_SITE, C_LAMP, 2);
         text_c(120, 160, &FONT_XS, APP_TAGLINE, C_ICE, 1);
