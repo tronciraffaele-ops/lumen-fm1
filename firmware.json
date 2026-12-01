@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "id": "noctis-bt",
+  "id": "lumen",
   "name": "NOCTIS",
-  "author": "Styves Goupil",
+  "author": "NOCTIS",
   "license": "MPL-2.0",
-  "tagline": "drone textures frozen in motion",
-  "description": "An ambient drone instrument: tap a key to latch a drone, a note or a chord in your key. Three layers a voice into a big reverb with shimmer and freeze; GLINT's icy FM bells on top, by hand, arpeggio or sequence; BASS a deep line below, held or sequenced; three LFOs keep it all moving.",
-  "tags": ["synth", "ambient", "chords"],
-  "install": "https://thefirmwarehub.com/#fw-frasil",
-  "site": "https://frasilsynth.com",
-  "source": "https://github.com/styvesgoupil/frasil",
-  "screenshot": "docs/img/screen-play.png",
+  "tagline": "light out of the dark: drones, minimal loops, acid",
+  "description": "Drones, minimal loops and acid on the FM-1: a fork of FRASIL with a lighter drum engine, acid sounds on every track, an arpeggiator on the LEAD, minimalist arpeggio modes and drum patterns, wood and tribal kits, EVOLVE and CHAOS on every line.",
+  "tags": ["synth", "ambient", "sequencer", "generative"],
+  "install": "https://tronciraffaele-ops.github.io/stazione-fm1/",
+  "site": "https://github.com/tronciraffaele-ops/lumen-fm1",
+  "source": "https://github.com/tronciraffaele-ops/lumen-fm1",
+  "screenshot": "docs/card.png",
   "hardware": {
     "models": ["FM-1"],
     "flash": ["856014", "B36014"],
     "features": ["bluetooth-midi", "bluetooth-midi-devices", "usb-audio-in", "velocity", "pressure", "screen-reader", "backup"]
   },
-  "credits": "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
+  "credits": "A fork of FRASIL by Styves Goupil (github.com/styvesgoupil/frasil), built on fm1-base by Charles Vestal and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 }

@@ -6,7 +6,7 @@
 #pragma once
 #include <stdint.h>
 #include "plat.h"
-#define APP_NAME "FRASIL"
+#define APP_NAME "LUMEN"
 #define APP_SPLASH_RGB RGB(150, 190, 220)
 #define APP_PALETTE 2                    /* CYAN: the screen's steps (gfx.c PALETTES) */
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */

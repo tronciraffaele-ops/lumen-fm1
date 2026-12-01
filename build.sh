@@ -13,6 +13,7 @@ cd "$(dirname "$0")"
 export JIELI_TOOLCHAIN="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}"
 export AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}"
 PY="${PYTHON:-.venv/bin/python}"
+export X0X_FONTSET="${X0X_FONTSET:-terminus}"   # LUMEN: the screen's fonts, Terminus (fm1-base assets/fonts, SIL OFL)
 [ -x "$PY" ] || PY=python3
 [ -f base/tools/build.py ] || { echo "build.sh: no fm1-base in base/ (git submodule update --init --recursive)"; exit 1; }
 "$PY" -c 'import PIL' 2>/dev/null || { echo "build.sh: $PY has no Pillow (python3 -m venv .venv && .venv/bin/pip install Pillow fonttools mido python-rtmidi)"; exit 1; }

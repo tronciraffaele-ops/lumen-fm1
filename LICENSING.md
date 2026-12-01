@@ -1,5 +1,9 @@
 # Licensing
 
+**LUMEN is a fork of FRASIL and, like it, MPL-2.0.** LUMEN's changes to FRASIL's files (the engine, the app, the
+tools) are MPL-2.0 too, Copyright (C) 2026 NOCTIS; the files keep their original headers. LUMEN does not use the
+FRASIL name or logo on screen.
+
 **FRASIL is MPL-2.0** (full text in [`LICENSE`](LICENSE)), file by file: each source file carries an
 `SPDX-License-Identifier: MPL-2.0` header. You may use, change and redistribute it, including the firmware package. If
 you distribute a changed file, publish your change to that file under MPL-2.0.

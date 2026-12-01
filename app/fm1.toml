@@ -1,8 +1,8 @@
 # NOCTIS build settings (fm1-base's tools/build.py: ./build.sh)
-name = "NOCTIS-BT"               # the build's files: noctis.fwsc, noctis-X.Y.fwsc
-id_prefix = "FM-1_48"          # package identity: dev FM-1_4800, releases FM-1_48XXYYZZ
+name = "LUMEN"                   # the build's files: lumen.fwsc, lumen-X.Y.fwsc
+id_prefix = "FM-1_55"          # package identity: dev FM-1_5500, releases FM-1_55XXYYZZ (LUMEN's own: FM-1_48 is Del Rio's on the hub)
 usb_manufacturer = "NOCTIS"
-usb_product = "NOCTIS FM-1"
+usb_product = "LUMEN FM-1"
 ble = true                     # Bluetooth MIDI (stack proprio della base: +10 KB RAM, +1 KB pool, +45 KB flash)
 ble_stack = "own"
 ble_central = true             # l'FM-1 si collega anche a dispositivi MIDI BLE (il Cardputer)
@@ -20,18 +20,18 @@ words = "words.tsv"
 gen = ["tools/gen_logo.py assets/frasil-logo.png {gen}/frasil_logo.h 216",   # the logo, 4-bit, for the screen
        "tools/gen_logo.py assets/frasil-logo.png {gen}/frasil_saver.h 112 SAVER"]   # and smaller, the screensaver's
 # the site
-tagline = "drone textures frozen in motion"
-repo = "https://github.com/styvesgoupil/frasil"
+tagline = "light out of the dark: drones, minimal loops, acid"
+repo = "https://github.com/tronciraffaele-ops/lumen-fm1"
 licence = "MPL-2.0"
-credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
+credits = "A fork of FRASIL by Styves Goupil (github.com/styvesgoupil/frasil), built on fm1-base by Charles Vestal and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 # firmware.json, for the firmware hubs (fm1-base docs/FIRMWARE-JSON.md: a --release build refuses without them); the
 # text is fmhub.json's
-author = "Styves Goupil"
-description = "An ambient drone instrument: tap a key to latch a drone, a note or a chord in your key. Three layers a voice into a big reverb with shimmer and freeze; GLINT's icy FM bells on top, by hand, arpeggio or sequence; BASS a deep line below, held or sequenced; three LFOs keep it all moving."
-tags = ["synth", "ambient", "chords"]
-install = "https://thefirmwarehub.com/#fw-frasil"
-site = "https://frasilsynth.com"
-screenshot = "docs/img/screen-play.png"
+author = "NOCTIS"
+description = "Drones, minimal loops and acid on the FM-1: a fork of FRASIL with a lighter drum engine, acid sounds on every track, an arpeggiator on the LEAD, minimalist arpeggio modes and drum patterns, wood and tribal kits, EVOLVE and CHAOS on every line."
+tags = ["synth", "ambient", "sequencer", "generative"]
+install = "https://tronciraffaele-ops.github.io/stazione-fm1/"
+site = "https://github.com/tronciraffaele-ops/lumen-fm1"
+screenshot = "docs/card.png"
 # the SMK-37's builds (FM1B_BOARD=smk37 FM1B_MODEL=elite | pro | mke, card #111): KEY_smk37 is KEY there, never on the
 # FM-1. Its three models are one keyboard, each package under its own model's identity
 id_prefix_smk37 = "FM-1_4"     # its identity: "SMK-37 Elite_" leaves 7 of the 20 characters: dev SMK-37 Elite_400,
