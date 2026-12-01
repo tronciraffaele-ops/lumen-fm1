@@ -6109,8 +6109,98 @@ static void logo_style(float t)
     }
 }
 
+/* SCINTILLA: the opening. A spark at the middle (0 .. 0.9 s: its core flares, eight rays, sparks flying out and
+ * falling), the word SCINTILLA a letter at a time (0.7 .. 1.9 s, each lit orange then white), then NOCTIS under it,
+ * small and spaced (1.9 .. 2.6 s): the studio's name. The spark stays above the word as a small star that twinkles.
+ * t: seconds since it began (still, or ANIMATIONS LOW: the last frame) */
+static float sc_ease(float x) { x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; return x * x * (3.0f - 2.0f * x); }
+static void logo_scintilla(float t)
+{
+    static const char W[] = "SCINTILLA";
+    uint16_t bone = RGB(236, 228, 216), hot = RGB(255, 196, 120);
+    const int32_t cx = 120, cy = 74, wy = 98, ny = 146;
+    int32_t b, i;
+    for (b = 0; b < 2; b++) {
+        band(b ? 144 : 0, b ? 96 : 144);
+        cv_rect(0, 0 - oy, 240, 240, C_BG);
+        /* the spark */
+        if (t < 1.6f) {
+            float a = t / 0.9f, flare = a < 1.0f ? fm_sinf(3.14159f * a) : 0.0f;
+            int32_t r = (int32_t)(2.0f + 9.0f * flare);
+            if (a < 1.0f) {
+                for (i = 0; i < 8; i++) {            /* rays */
+                    float ang = 0.7854f * (float)i + 0.39f, len = 10.0f + 46.0f * sc_ease(a);
+                    float inner = 6.0f + 30.0f * sc_ease(a * 1.4f - 0.4f);
+                    uint16_t c = mix565(C_BG, i & 1 ? C_LAMP : hot, (int32_t)(32.0f * (1.0f - a)));
+                    cv_line(cx + (int32_t)(inner * fm_cosf(ang)), cy + (int32_t)(inner * fm_sinf(ang)) - oy,
+                            cx + (int32_t)(len * fm_cosf(ang)), cy + (int32_t)(len * fm_sinf(ang)) - oy, c);
+                }
+                {                                    /* its core: a round glow, white at the middle */
+                    int32_t dy;
+                    for (dy = -r; dy <= r; dy++) {
+                        int32_t w = (int32_t)fm_sqrtf((float)(r * r - dy * dy));
+                        hline(cx - w, cx + w, cy + dy, mix565(C_LAMP, C_WHITE, (int32_t)(32.0f * flare) - (dy < 0 ? -dy : dy) * 2));
+                    }
+                }
+            }
+            for (i = 0; i < 28; i++) {               /* sparks flying out, slowing, falling, going out */
+                uint32_t h = (uint32_t)i * 2654435761u;
+                float ang = 6.2832f * (float)(h >> 8 & 1023u) / 1024.0f, sp = 40.0f + 70.0f * (float)(h >> 20 & 255u) / 255.0f;
+                float k = 1.0f - fm_expf(-t * 3.0f), d = sp * k * 0.9f, fall = 30.0f * t * t;
+                float life = 1.0f - t / (0.9f + 0.7f * (float)(h & 255u) / 255.0f);
+                if (life <= 0.0f)
+                    continue;
+                cv_rect(cx + (int32_t)(d * fm_cosf(ang)), cy + (int32_t)(d * fm_sinf(ang) + fall) - oy, 2, 2,
+                        mix565(C_BG, i % 3 ? C_LAMP : hot, (int32_t)(32.0f * life)));
+            }
+        }
+        if (t > 0.6f) {                          /* the spark at rest: a small star that twinkles */
+            float tw = 0.65f + 0.35f * fm_sinf(t * 5.0f), in = sc_ease((t - 0.6f) / 0.5f);
+            int32_t L = (int32_t)(3.0f + 5.0f * tw * in);
+            uint16_t c = mix565(C_BG, hot, (int32_t)(32.0f * in));
+            hline(cx - L, cx + L, cy, c);
+            cv_rect(cx, cy - L - oy, 1, 2 * L + 1, c);
+            cv_rect(cx - 1, cy - 1 - oy, 3, 3, mix565(C_BG, C_WHITE, (int32_t)(32.0f * in)));
+        }
+        /* SCINTILLA, a letter at a time */
+        {
+            int32_t tw = text_tw(&FONT_L, W, 2), x0 = 120 - tw / 2, n;
+            char one[2] = {0, 0}, pre[12];
+            float shown = (t - 0.7f) / 1.2f * 9.0f;
+            n = shown <= 0.0f ? 0 : shown >= 9.0f ? 9 : (int32_t)shown + 1;
+            for (i = 0; i < n; i++) {
+                float age = shown - (float)i;   /* (just lit: orange; then white) */
+                uint32_t k;
+                for (k = 0; k < (uint32_t)i; k++)
+                    pre[k] = W[k];
+                pre[i] = 0;
+                one[0] = W[i];
+                text_t(x0 + (i ? text_tw(&FONT_L, pre, 2) + 2 : 0), wy, &FONT_L, one,
+                       age < 1.0f ? mix565(C_LAMP, bone, (int32_t)(32.0f * sc_ease(age))) : bone, 2);
+            }
+        }
+        /* NOCTIS, the studio */
+        if (t > 1.9f) {
+            float in = sc_ease((t - 1.9f) / 0.7f);
+            uint16_t c = mix565(C_BG, C_MIST, (int32_t)(32.0f * in));
+            int32_t half = (int32_t)(36.0f * in);
+            hline(120 - half, 120 + half, ny - 6, mix565(C_BG, C_STEEL, (int32_t)(32.0f * in)));
+            text_c(120, ny, &FONT_S, "N O C T I S", c, 2);
+        }
+        {
+            char v[16] = {0};
+            text_cat(v, "v");
+            text_cat(v, APP_VERSION);
+            text_c(120, 214, &FONT_S, v, mix565(C_BG, C_SLATE, (int32_t)(32.0f * sc_ease((t - 2.2f) / 0.6f))), 1);
+        }
+        band_lcd((uint32_t)oy);
+    }
+}
+
 static void logo_scene(float t, int still)
 {
+    logo_scintilla(still ? 9.0f : t);   /* (SCINTILLA: its own opening, every style; the old ones below kept, unused) */
+    return;
 #if defined PLAT_HOST && !defined PLAT_WEB
     {                                    /* SCINTILLA: STILE=0|1|2 nel simulatore, per fotografare le tre schermate */
         const char *e = getenv("STILE");
@@ -7390,7 +7480,10 @@ static void ui_frame(void)
         if (!ui.was_logo || ui.logo_again || (!st.v[P_ANIM] && now - ui.field_at >= (cpu_load() > 75u ? 80u : 50u))) {
             ui.logo_again = 0;
             ui.field_at = now;           /* (ANIMATIONS LOW: drawn once, still) */
-            logo_scene(st.v[P_ANIM] ? 6.0f : (float)now * 0.001f, 0);
+            static uint32_t logo_t0;     /* (SCINTILLA: the opening's time from when the logo came up) */
+            if (!ui.was_logo)
+                logo_t0 = now;
+            logo_scene(st.v[P_ANIM] ? 9.0f : (float)(now - logo_t0) * 0.001f, 0);
             ui.frames++;
         }
         ui.was_logo = 1;
