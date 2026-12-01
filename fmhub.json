@@ -1,10 +1,11 @@
 {
-  "what": "Drones, minimal loops and acid: a fork of FRASIL with a lighter drum engine, acid sounds on every track, an arpeggiator on the LEAD, minimalist arpeggio modes, wood and tribal drum kits, EVOLVE and CHAOS on every line, and a big roller for every choice.",
+  "what": "Drones, minimal loops and acid: a fork of FRASIL with a lighter drum engine, acid sounds on every track, an arpeggiator on the LEAD, minimalist arpeggio modes and drum patterns, wood and tribal kits, and EVOLVE and CHAOS on every line.",
   "author": "NOCTIS",
   "kinds": [
     "synth",
     "groove"
   ],
+  "cheat": "https://tronciraffaele-ops.github.io/stazione-fm1/guide/lumen.pdf",
   "image": "docs/card.png",
   "sounds": "none",
   "verify": "hub-780b1667"
