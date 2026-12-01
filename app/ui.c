@@ -4127,7 +4127,7 @@ static void mout_hands(void)
 
 /* ARP's strip: the arpeggio's notes in the order they play, a bar each as tall as it is high, the one sounding bright; off,
  * empty outlines */
-static void arp_scope(int bs)            /* (bs: 0 GLINT's, 1 the bass's, 2 MIDI's) */
+static void arp_scope(int bs)            /* (bs: 0 GLINT's, 1 the bass's, 2 MIDI's, 3 the LEAD's: SCINTILLA) */
 {
     const arp_t *a = bs ? &barp : sq_arps() ? &sarp : &arp;   /* (noctis-bt 3.9: SEQ through ARP, its arpeggio) */
     uint16_t c = bs ? C_LAMP : C_ICE;
@@ -4138,6 +4138,14 @@ static void arp_scope(int bs)            /* (bs: 0 GLINT's, 1 the bass's, 2 MIDI
         c = C_MIDI_TRACK;
         on = ways_on(T_MIDI, SQT_ARP);
         sounding = ma.note[0] >= 0;      /* (its note out on GATE's time: card #172) */
+    }
+#endif
+#if FRS_LSEQ
+    if (bs == 3) {                       /* SCINTILLA: the LEAD's arpeggio */
+        a = &larp;
+        c = C_LEAD_TRACK;
+        on = ways_on(3u, SQT_ARP);
+        sounding = larp.sounding >= 0;
     }
 #endif
     uint32_t n = on && a->pn ? (a->pn > 16u ? 16u : a->pn) : 0u, i, s = n ? n : 4u;
@@ -5658,6 +5666,10 @@ static void middle(float t)
             keys_scope();
 #endif
 #if FRS_LEAD
+#if FRS_LSEQ
+        else if (fm.page == PG_LNOARP || fm.page == PG_LARP2)   /* SCINTILLA: the LEAD's arpeggio */
+            arp_scope(3);
+#endif
         else if (fm.page == PG_LNOARP || fm.page == PG_LNOSEQ)
             no_lead();
         else if (fm.page == PG_LADSR || fm.page == PG_LFENV)

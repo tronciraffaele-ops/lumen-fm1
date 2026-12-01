@@ -2,7 +2,8 @@
  * noctis-bt 3.7 */
 /* The LEAD's sequence: MIDI's sequencer (app/mseq.c) a second time, md_in[1], its notes on the LEAD instead of out.
  * The same steps (SC_SEQ, GLINT's bytes: SQ_REST, a note, SQ_TIE, SQ_ACC), SEQ LENGTH, RATE, GATE, CHANCE, TRANSPOSE,
- * STEP and LIVE takes, UNDO TAKE, CLEAR; no arpeggio (ARP stays NOT AVAILABLE FOR LEAD). Each note it plays is an entry
+ * STEP and LIVE takes, UNDO TAKE, CLEAR. SCINTILLA: and its arpeggio (larp, engine/core.c: MODE, RATE, RANGE, CHANCE,
+ * LATCH these knobs, kept as they are; its notes an entry of the LEAD's keys of their own, LARP_K). Each note it plays is an entry
  * of the LEAD's keys (engine/core.c ldk) of its own, LSQ_K: no key and no MIDI note, so a key held or a note on LEAD CH
  * goes on as it was (MONO: legato over it, back to it). It plays whichever track is selected; the keys (and LEAD CH's
  * notes) write into it while the LEAD records. Kept with the scene in OBJ_LSEQ (ls_load, ls_save), under its record's
@@ -16,15 +17,24 @@ _Static_assert(FRS_NKEYS < LSQ_K && LSQ_K < LDK_MIDI, "the LEAD sequence's note 
 #define lsv (MD_LEADI->v)
 #define lsq_steps (MD_LEADI->q)
 
+#define LARP_K 0x7Du                     /* SCINTILLA: the LEAD's arpeggio's entry in ldk */
+_Static_assert(FRS_NKEYS < LARP_K && LARP_K < LDK_MIDI && LARP_K != LSQ_K, "the LEAD arpeggio's note apart");
+
 /* --------------------------------------------------------- the LEAD --- */
+static void ls_let_go(uint32_t kk, int note);
 static void ls_release(void)             /* its note let go (its entry gone, a key's still down sounding again) */
 {
-    uint32_t i;
-    int top, note = lsq.sounding;
+    int note = lsq.sounding;
     lsq.sounding = -1;
+    ls_let_go(LSQ_K, note);
+}
+static void ls_let_go(uint32_t kk, int note)   /* entry kk's note let go (SCINTILLA: the sequence's or the arpeggio's) */
+{
+    uint32_t i;
+    int top;
     if (note < 0)
         return;
-    for (i = 0; i < ldk.n && ldk.k[i] != LSQ_K; i++)
+    for (i = 0; i < ldk.n && ldk.k[i] != kk; i++)
         ;
     if (i == ldk.n)                      /* (gone already: a panic, the oldest of too many) */
         return;
@@ -43,6 +53,38 @@ static void ls_release(void)             /* its note let go (its entry gone, a k
     else
         frasil_lead_off();
 }
+/* SCINTILLA: the LEAD's arpeggio (engine/core.c larp's steps): its note struck, let go */
+static int16_t larp_on = -1;
+static void lead_arp_off(int note)
+{
+    (void)note;
+    ls_let_go(LARP_K, larp_on);
+    larp_on = -1;
+}
+static void lead_arp_on(int note, float v)
+{
+    lead_arp_off(-1);
+    lead_key_down(LARP_K, note, (uint32_t)(v * 127.0f + 0.5f));
+    larp_on = (int16_t)note;
+}
+static int lead_arps(void) { return lsv[MD_TYPE] == SQT_ARP; }
+static void ls_keep_held(void)           /* LATCH off: the arpeggio keeps the keys still down */
+{
+    uint32_t i = 0;
+    while (i < larp.n) {
+        if (keys_note(K_LARP, larp.held[i]))
+            i++;
+        else
+            arp_remove(&larp, larp.held[i]);
+    }
+}
+static void larp_empty(void)             /* its notes gone, nothing sounding (OFF, RELEASE ALL, another scene) */
+{
+    larp.n = larp.pn = larp.gap = 0;
+    larp.dirty = 0;
+    larp.paused = 0;
+    arp_stop(&larp);
+}
 static void ls_strike(int note, uint32_t vel)
 {
     ls_release();
@@ -54,7 +96,13 @@ static void ls_strike(int note, uint32_t vel)
 /* ------------------------------------------------------- the knobs --- */
 static int ls_on(void) { return lsv[MD_TYPE] == SQT_SEQ; }
 static int ls_rec(void) { return lsv[MD_REC]; }
-static void ls_type(uint32_t way) { LS_DO(md_type(way)); }
+static void ls_type(uint32_t way)
+{
+    if (lsv[MD_TYPE] == SQT_ARP && way != SQT_ARP)   /* SCINTILLA: off ARP, its notes gone */
+        larp_empty();
+    LS_DO(md_type(way));
+    larp.latch = lsv[MD_LATCH];
+}
 static void ls_turn(uint32_t i, int32_t d, int32_t accel_d) { LS_DO(md_turn(i, d, accel_d)); }
 static void ls_view(void) { LS_DO(md_view()); }
 
@@ -62,7 +110,11 @@ static void ls_view(void) { LS_DO(md_view()); }
 static void ls_rec_off(void) { LS_DO(md_rec_off()); }
 static void ls_stop(void) { LS_DO(md_stop()); }
 static void ls_begin(int wait) { LS_DO(md_begin(wait)); }
-static void ls_all_stop(void) { LS_DO(md_stop()); }
+static void ls_all_stop(void)
+{
+    LS_DO(md_stop());
+    larp_empty();
+}
 static int ls_clear(void)
 {
     int r;
@@ -109,7 +161,15 @@ static void ls_midi_on(int note, uint32_t vel) { ls_key_down(LSK_MIDI, note, vel
 static void ls_midi_off(int note) { (void)note; ls_key_up(LSK_MIDI); }
 
 /* ------------------------------------------------------- the grid --- */
-static void ls_pass(void) { LS_DO(md_run()); }
+static void ls_pass(void)
+{
+    uint32_t now = plat_ms(), ticks = ARP_TICKS[lsv[MD_RATE] % 10u];
+    float ms_tick = grid_ms_tick(now);
+    larp.latch = lsv[MD_LATCH];          /* SCINTILLA: the LEAD's arpeggio, on the grid as MIDI's (md_pass) */
+    arp_turn(&larp, lsv[MD_TYPE], lsv[MD_MODE], lsv[MD_RANGE], lsv[MD_CHANCE], (int32_t)(grid.tick / (float)ticks), now,
+             (uint32_t)((float)ticks * ms_tick), ticks, ARP_SNAP_TICKS[st.v[P_ARP_SNAP] % 6u], ms_tick);
+    LS_DO(md_run());
+}
 static void ls_at(uint32_t c) { LS_DO(md_at(c)); }
 static void ls_xport(uint32_t s, int jumped)   /* MIDI's transport (md_xport's way): Start from its top, Stop, Continue */
 {
@@ -180,13 +240,14 @@ static void ls_load(uint32_t s)          /* slot s's (none, NEW SHARD, a factory
     const uint8_t *e = b + LSQ_HEAD + s * LSQ_ENTRY;
     uint32_t i;
     LS_DO(md_take_end(); md_off());
+    larp_empty();
     lsq.run = 0;
     lsq.pos = -1;
     ls_defaults();
     if (s < NSCENES && (scn.used >> s & 1u) && ls_read(b) && rd32(e) == md_sum(s)) {
         for (i = 0; i < MD_KEPT; i++)
             lsv[i] = e[4u + i] > md_max(i) ? (uint8_t)md_def(i) : e[4u + i];
-        if (lsv[MD_TYPE] != SQT_SEQ)     /* (the LEAD has no arpeggio) */
+        if (lsv[MD_TYPE] != SQT_SEQ && lsv[MD_TYPE] != SQT_ARP)   /* (SCINTILLA: its arpeggio too) */
             lsv[MD_TYPE] = 0;
         memcpy(lsq_steps, e + 16u, SC_SEQ);
         if (e[4u + LSQ_AURA] & 0x80u) {  /* (noctis-bt 3.9: AURA's SEQ through ARP, its PER STEP) */

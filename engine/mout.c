@@ -21,7 +21,7 @@ enum { MO_PRS_OFF, MO_PRS_CHANNEL, MO_PRS_POLY };
 static const struct {
     uint8_t min, max, def;
 } MO_AS[FRS_MO_N] = {
-    [FRS_MO_TYPE] = {0, 2, 0},       [FRS_MO_MODE] = {0, 4, 0},     [FRS_MO_RATE] = {0, 9, 5},
+    [FRS_MO_TYPE] = {0, 2, 0},       [FRS_MO_MODE] = {0, 13, 0},     [FRS_MO_RATE] = {0, 9, 5},
     [FRS_MO_RANGE] = {0, 2, 1},      [FRS_MO_CHANCE] = {0, 127, 127}, [FRS_MO_LATCH] = {0, 1, 1},
     [FRS_MO_LEN] = {0, 31, 15},      [FRS_MO_GATE] = {0, 127, 64},  [FRS_MO_TRANS] = {0, 28, 14},
     [FRS_MO_AGATE] = {5, MO_LEGATO, 50}, [FRS_MO_AVEL] = {0, 127, 0}, [FRS_MO_SWING] = {0, 25, 0},

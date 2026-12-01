@@ -146,6 +146,11 @@ typedef struct {
     uint8_t fresh;                       /* from silence (off ARP, waiting, nothing to play): it starts on any step */
     uint8_t gap;                         /* its set let go to nothing since the last snap point: a new one is a change */
     uint8_t owe;                         /* that point's step held back, the hand still coming */
+    /* SCINTILLA: the minimal modes' own (arp_advance): MODULI's cell, its repeats; a pattern's step; a rest, an accent */
+    int8_t cell[8];
+    uint8_t clen, crep, cpos;
+    int16_t pstep;
+    uint8_t rest, acc;
 } arp_t;
 static arp_t arp = {.sounding = -1, .rng = 0x9E3779B9u, .latch = 1, .step_n = -1},   /* latched from the start */
              barp = {.sounding = -1, .rng = 0x7F4A7C15u, .latch = 1, .step_n = -1};
@@ -161,6 +166,15 @@ static uint8_t sq_arp, sq_arpx = 2u;
 static arp_t marp = {.sounding = -1, .rng = 0x2545F491u, .latch = 1, .step_n = -1};
 static void mout_arp_on(int note, float v);
 static void mout_arp_off(int note);
+#if FRS_LEAD
+/* SCINTILLA: the LEAD's arpeggio (larp): the engine's arpeggiator once more, its MODE, RATE, RANGE, CHANCE, LATCH the
+ * LEAD's sequence's knobs (app/lseq.c lsv: kept with the scene in OBJ_LSEQ), its steps on the LEAD (lead_arp_on,
+ * lead_arp_off: an entry of the LEAD's keys of its own, as the sequence's) */
+static arp_t larp = {.sounding = -1, .rng = 0x1B873593u, .latch = 1, .step_n = -1};
+static void lead_arp_on(int note, float v);
+static void lead_arp_off(int note);
+static int lead_arps(void);
+#endif
 #endif
 #ifndef ARP_TRACE
 #define ARP_TRACE(a, what, note)         /* (a runner's log of each step and each set taken: the simulator's arplog) */
@@ -3731,6 +3745,10 @@ static void arp_stop(arp_t *a)
         else if (a == &marp)             /* (MIDI's: its note off out) */
             mout_arp_off(a->sounding);
 #endif
+#if FRS_LEAD && FRS_MIDI_OUT
+        else if (a == &larp)             /* (SCINTILLA: the LEAD's, let go) */
+            lead_arp_off(a->sounding);
+#endif
         else if (bass_note == a->sounding)   /* (let go already: not another's note) */
             bass_stop();
     }
@@ -3746,6 +3764,14 @@ static void arp_wait(arp_t *a, int w)    /* PLAY: it waits, or on from the top o
 }
 
 /* a key of this kind down now, but key `except` */
+static int keys_note(uint32_t kind, int note)   /* SCINTILLA: a key of that kind down on note */
+{
+    uint32_t k;
+    for (k = 0; k < FRS_NKEYS; k++)
+        if (key[k].kind == kind && key[k].root == note)
+            return 1;
+    return 0;
+}
 static int keys_down(uint32_t kind, uint32_t except)
 {
     uint32_t k;
@@ -4254,8 +4280,95 @@ static void arp_set_take(arp_t *a)
     ARP_TRACE(a, "take", (int)a->pn);
 }
 
+/* SCINTILLA: the minimal modes. Patterns of steps over the notes playing (low to high, RANGE's octaves on: count of
+ * them, each wrapped into it): a number the note, R a rest, A + n an accent (louder) */
+#define AR_R (-1)
+#define AR_A 32
+static const int8_t AR_PAT[6][16] = {
+    {AR_A + 0, 0, 2, 0, 1, 0, 2, 1, 99},                                  /* PULSO: the low note beating, the others in */
+    {AR_A + 0, 1, 2, 3, 2, 1, 0, AR_R, 99},                               /* ONDA: up and down, a breath */
+    {AR_A + 0, 2, 1, AR_A + 0, 2, 1, AR_A + 0, 2, 1, AR_A + 0, 2, 1, 99},  /* 3 SU 4: threes over the bar's fours */
+    {AR_A + 0, 2, 1, 2, AR_R, 99},                                        /* CINQUE: a cell of five */
+    {AR_A + 3, 2, 2, 1, AR_A + 1, 0, 0, AR_R, 99},                        /* CASCATA: down in pairs */
+    {AR_A + 0, 0, 1, 0, AR_A + 2, 0, 1, 3, 99},                           /* DOPPIO: the low note again, a reach up */
+};
+#define AR_NMODE 14u                     /* UP, DOWN, UPDOWN, RANDOM, DRIFT, MODULI, SFASATO, ADDITIVO, then AR_PAT's */
+
 static void arp_advance(arp_t *a, uint32_t mode, int32_t count)
 {
+    a->rest = 0;
+    a->acc = 0;
+    if (mode >= 5u) {                    /* SCINTILLA: the minimal modes */
+        if (a->idx < 0)
+            a->pstep = 0, a->crep = 0, a->clen = 0, a->cpos = 0;
+        if (mode == 5u) {                /* MODULI: a cell of 4 (5, 6) notes, played 4 .. 7 times, then one of its
+                                          * notes changes */
+            uint32_t i;
+            if (!a->clen) {
+                a->clen = (uint8_t)(4u + a_rand(a) % 3u);
+                for (i = 0; i < a->clen; i++)
+                    a->cell[i] = (int8_t)(a_rand(a) % (uint32_t)count);
+                a->cell[0] = 0;
+                a->cpos = 0;
+                a->crep = (uint8_t)(4u + a_rand(a) % 4u);
+            }
+            a->idx = a->cell[a->cpos] % count;
+            a->acc = a->cpos == 0u;
+            if (++a->cpos >= a->clen) {
+                a->cpos = 0;
+                if (!--a->crep) {        /* a note of it changes; now and then the cell grows or shrinks by one */
+                    uint32_t r = a_rand(a);
+                    a->cell[1u + r % (a->clen - 1u)] = (int8_t)((r >> 8) % (uint32_t)count);
+                    if ((r >> 16) % 5u == 0u && a->clen < 8u)
+                        a->cell[a->clen++] = (int8_t)((r >> 20) % (uint32_t)count);
+                    else if ((r >> 16) % 5u == 1u && a->clen > 3u)
+                        a->clen--;
+                    a->crep = (uint8_t)(4u + (r >> 24) % 4u);
+                }
+            }
+        } else if (mode == 6u) {         /* SFASATO: UP over the notes; every fourth time round it leaves out its first
+                                          * note, so the figure slips a step against the beat and stays slipped */
+            if (a->cpos == 0u) {
+                a->crep = (uint8_t)((a->crep + 1u) % 4u);
+                a->cell[0] = (int8_t)(a->crep == 3u && count > 1 ? 1 : 0);
+                a->clen = (uint8_t)(count - a->cell[0]);
+            }
+            a->idx = a->cell[0] + a->cpos;
+            a->acc = a->cpos == 0u;
+            if (++a->cpos >= a->clen)
+                a->cpos = 0;
+        } else if (mode == 7u) {         /* ADDITIVO: 1, 1 2, 1 2 3 .. all, then back down: the figure built and taken
+                                          * apart, a note at a time */
+            int32_t n = count < 8 ? count : 8, k = 1, at = a->pstep, total = 0, g;
+            for (g = 1; g <= 2 * n - 1; g++)
+                total += g <= n ? g : 2 * n - g;
+            at %= total > 0 ? total : 1;
+            for (g = 1; g <= 2 * n - 1; g++) {
+                k = g <= n ? g : 2 * n - g;
+                if (at < k)
+                    break;
+                at -= k;
+            }
+            a->idx = at;
+            a->acc = at == 0;
+            a->pstep = (int16_t)((a->pstep + 1) % (total > 0 ? total : 1));
+        } else {                         /* a pattern */
+            const int8_t *p = AR_PAT[(mode - 8u) % 6u];
+            int32_t len = 0, v;
+            while (len < 16 && p[len] != 99)
+                len++;
+            v = p[a->pstep % len];
+            a->pstep = (int16_t)((a->pstep + 1) % len);
+            if (v == AR_R) {
+                a->rest = 1;
+                a->idx = a->idx < 0 ? 0 : a->idx;
+            } else {
+                a->acc = v >= AR_A;
+                a->idx = (v % AR_A) % count;
+            }
+        }
+        return;
+    }
     switch (mode) {
     case 0:                              /* UP */
         a->idx = (a->idx + 1) % count;
@@ -4276,7 +4389,7 @@ static void arp_advance(arp_t *a, uint32_t mode, int32_t count)
     case 3:                              /* RANDOM */
         a->idx = (int32_t)(a_rand(a) % (uint32_t)count);
         break;
-    default:                             /* DRIFT: a step either way, or stay */
+    case 4:                              /* DRIFT: a step either way, or stay */
         a->idx = a->idx < 0 ? 0 : a->idx + (int32_t)(a_rand(a) % 3u) - 1;
         if (a->idx < 0)
             a->idx = count > 1 ? 1 : 0;
@@ -4310,8 +4423,12 @@ static void arp_step(arp_t *a, uint32_t mode, uint32_t range, uint32_t chance, u
         return;
     }
     arp_stop(a);
+    if (a->rest)                         /* (SCINTILLA: a pattern's rest) */
+        return;
     if (a_rand(a) % 127u < chance) {
         float v = (float)a->vel * (1.0f / 127.0f) * (0.8f + 0.2f * (float)(a_rand(a) & 255u) * (1.0f / 255.0f));
+        if (mode >= 5u)                  /* (SCINTILLA: the minimal modes' accents, the rest softer) */
+            v *= a->acc ? 1.0f : 0.72f;
         if (a == &arp || a == &sarp) {
             gl_on(note, v);
             if (a->pprs[at] > 0.0f)      /* its key pressed: the step louder */
@@ -4320,6 +4437,10 @@ static void arp_step(arp_t *a, uint32_t mode, uint32_t range, uint32_t chance, u
 #if FRS_MIDI_OUT
         } else if (a == &marp) {         /* MIDI's: out on its channel */
             mout_arp_on(note, v);
+#endif
+#if FRS_LEAD && FRS_MIDI_OUT
+        } else if (a == &larp) {         /* SCINTILLA: the LEAD's, struck */
+            lead_arp_on(note, v);
 #endif
         } else {
             bass_play(note, (uint32_t)(v * 127.0f));
@@ -5813,7 +5934,8 @@ static void arp_key(arp_t *a, uint32_t k, uint32_t kind, int stack, uint32_t vel
  * none left: let go. POLY: each key its voice, struck, let go with its key (past LEAD_NV the DSP takes the quietest
  * let go, else the oldest held). The note as played (no HARMONY: what the key says; OCTAVE on it in the DSP). Nothing
  * latches, nothing goes into a sequence */
-enum { K_LEAD = 32 };                    /* (a key's kind, apart from the others' list) */
+enum { K_LEAD = 32, K_LARP = 33 };      /* (a key's kind, apart from the others' list; K_LARP: SCINTILLA, a key into the
+                                          * LEAD's arpeggio) */
 #define LD_KEYS 8u
 static struct {
     uint8_t n;                           /* the keys down, the oldest first */
@@ -6075,6 +6197,16 @@ static void eng_key_down(uint32_t k, int played, uint32_t vel, int single)
     key_begin(k);
 #if FRS_LEAD
     if (st.lead) {                       /* LEAD: the note as played, one at a time (lead_key_down) */
+#if FRS_MIDI_OUT
+        if (lead_arps()) {               /* SCINTILLA: the LEAD on ARP: the note into its arpeggio, nothing struck now */
+            key[k].kind = K_LARP;
+            key[k].root = (int8_t)played;
+            key[k].chord.k = 1;
+            key[k].chord.n[0] = (int8_t)played;
+            arp_key(&larp, k, K_LARP, 0, vel);
+            return;
+        }
+#endif
         lead_key_down(k, played, vel);
         return;
     }
@@ -6230,6 +6362,16 @@ static void key_up(uint32_t k)
         lead_key_up(k);
         return;
     }
+#if FRS_MIDI_OUT
+    if (key[k].kind == K_LARP) {         /* SCINTILLA: out of the LEAD's arpeggio (latched, it stays), unless another key
+                                          * down has its note */
+        int note = key[k].root;
+        key[k].kind = K_NONE;
+        if (!larp.latch && !keys_note(K_LARP, note))
+            arp_remove(&larp, note);
+        return;
+    }
+#endif
 #endif
     switch (key[k].kind) {
     case K_GLINT:

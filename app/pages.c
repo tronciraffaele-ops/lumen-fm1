@@ -43,6 +43,7 @@ enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PART
        PG_DISP,                          /* noctis-bt: GLO's DISPLAY, STYLE and ZOOM */
 #if FRS_LSEQ
        PG_LSEQ, PG_LSEQ2, PG_LSEQ3,      /* noctis-bt 3.7: the LEAD's SEQ, SEQ II, SEQ III (app/lseq.c), as MIDI's */
+       PG_LARP2,                         /* SCINTILLA: LEAD ARP II (CHANCE, LATCH) */
 #endif
        NPAGES };
 #if FRS_MIDI_OUT
@@ -230,7 +231,13 @@ static const page_t PAGES[NPAGES] = {
     [PG_LDELAY] = {"LEAD DELAY", B_EDIT, 3, {P_LD_DTIME, P_LD_DFB, P_LD_DMIX, P_LD_SPACE}},   /* and the cloud */
     [PG_LADSR] = {"LEAD ADSR", B_ENV, 3, {P_LD_ATTACK, P_LD_DECAY, P_LD_SUSTAIN, P_LD_RELEASE}},   /* (ui.c adsr_scope) */
     [PG_LFENV] = {"LEAD FILTER", B_ENV, 3, {P_LD_FATTACK, P_LD_FDECAY, P_LD_FSUSTAIN, P_LD_FRELEASE}},   /* (the same) */
+#if FRS_LSEQ                             /* SCINTILLA: the LEAD's arpeggio (app/lseq.c): ARP, MODE, RATE, RANGE; CHANCE,
+                                          * LATCH (its sequence's knobs, K_LS0 + MD_*) */
+    [PG_LNOARP] = {"LEAD ARP", B_ARP, 3, {K_ARP, K_LS0 + 1u, K_LS0 + 2u, K_LS0 + 3u}},
+    [PG_LARP2] = {"LEAD ARP II", B_ARP, 3, {K_LS0 + 4u, K_LS0 + 5u, NPARAM, NPARAM}},
+#else
     [PG_LNOARP] = {"LEAD ARP", B_ARP, 3, {NPARAM, NPARAM, NPARAM, NPARAM}},   /* NOT AVAILABLE FOR LEAD */
+#endif
     [PG_LNOSEQ] = {"LEAD SEQ", B_SEQ, 3, {NPARAM, NPARAM, NPARAM, NPARAM}},
 #endif
 #if FRS_MIDI_OUT
@@ -297,7 +304,7 @@ static const uint8_t PAGE_ORDER[NPAGES] = {
     /* ENV: DRUM TUNE (1-tap on DRUM), then synth ENV pages */
     PG_IKEDA_TUNE, PG_FORME, PG_GLINT3, PG_BASS3 LD_(PG_LADSR, PG_LFENV) MD_(PG_MNOENV),
     /* ARP: DRUM EVOLVE (1-tap on DRUM: REVERB/PROB/CAOS/EVOLVI), then synth ARP pages */
-    PG_IKEDA2, PG_NOARP, PG_ARP, PG_ARP2, PG_BARP, PG_BARP2 LD_(PG_LNOARP) MD_(PG_MARP, PG_MARP2, PG_MARP3),
+    PG_IKEDA2, PG_NOARP, PG_ARP, PG_ARP2, PG_BARP, PG_BARP2 LD_(PG_LNOARP) LQ_(PG_LARP2) MD_(PG_MARP, PG_MARP2, PG_MARP3),
     /* SEQ: DRUM -> DRUM WRITE on DRUM, then synth SEQ pages */
     PG_IKEDA1, PG_IKEDA_EDIT,
     PG_DSEQ, PG_DSEQ2, PG_DSEQ3, PG_SEQ, PG_SEQ2, PG_SEQ3, PG_BSEQ, PG_BSEQ2, PG_BSEQ3 LD_(PG_LNOSEQ) LQ_(PG_LSEQ, PG_LSEQ2, PG_LSEQ3)
@@ -331,9 +338,9 @@ static const uint8_t TRACK_PAGES[][NTRK_COL] = {
     {PG_FORME, PG_GLINT3, PG_BASS3, PG_LFENV MD_(PG_MNOENV)},   /* (LEAD FILTER left: the others' ENV page) */
 #endif
     {PG_NOARP, PG_ARP, PG_BARP LD_(PG_LNOARP) MD_(PG_MARP)},
-    {PG_NOARP, PG_ARP2, PG_BARP2 LD_(PG_LNOARP) MD_(PG_MARP2)},
+    {PG_NOARP, PG_ARP2, PG_BARP2 LN_(PG_LNOARP) LQ_(PG_LARP2) MD_(PG_MARP2)},
 #if FRS_MIDI_OUT
-    {PG_NOARP, PG_ARP2, PG_BARP2 LD_(PG_LNOARP), PG_MARP3},   /* (MIDI ARP III: the others' second) */
+    {PG_NOARP, PG_ARP2, PG_BARP2 LN_(PG_LNOARP) LQ_(PG_LARP2), PG_MARP3},   /* (MIDI ARP III: the others' second) */
 #endif
     {PG_DSEQ, PG_SEQ, PG_BSEQ LN_(PG_LNOSEQ) LQ_(PG_LSEQ) MD_(PG_MSEQ)},
     {PG_DSEQ2, PG_SEQ2, PG_BSEQ2 LN_(PG_LNOSEQ) LQ_(PG_LSEQ2) MD_(PG_MSEQ2)},

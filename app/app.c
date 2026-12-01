@@ -1467,8 +1467,8 @@ static int ways_on(uint32_t track, uint32_t way)
         return md[MD_TYPE] == way;
 #endif
 #if FRS_LSEQ
-    if (track == 3u)                     /* (the LEAD's: SEQ alone, app/lseq.c) */
-        return way == SQT_SEQ && ls_on();
+    if (track == 3u)                     /* (the LEAD's, app/lseq.c: its SEQ; SCINTILLA: and its ARP) */
+        return lsv[MD_TYPE] == way;
 #endif
     if (track == 1u && way == SQT_ARP && sq_arps())   /* (noctis-bt 3.9: AURA's SEQ through its arpeggio, both on) */
         return 1;
@@ -1487,6 +1487,7 @@ static int page_off(uint32_t p)          /* a page that waits for its ARP or its
 #endif
 #if FRS_LSEQ
            || ((p == PG_LSEQ2 || p == PG_LSEQ3) && !ways_on(3u, SQT_SEQ))
+           || (p == PG_LARP2 && !ways_on(3u, SQT_ARP))   /* (SCINTILLA: LEAD ARP II, its ARP on) */
            || p == PG_LNOSEQ             /* (NOT AVAILABLE FOR LEAD: the LEAD has its SEQ now, noctis-bt 3.7) */
 #endif
         ;
@@ -4352,9 +4353,15 @@ static void ways_turn(uint32_t k, int32_t d)
     }
 #endif
 #if FRS_LSEQ
-    if (PAGES[fm.page].track == 3u) {    /* (the LEAD's: app/lseq.c, SEQ alone) */
-        if (way == SQT_SEQ)
-            ls_type(d > 0 ? SQT_SEQ : 0u);
+    if (PAGES[fm.page].track == 3u) {    /* (the LEAD's: app/lseq.c, its SEQ; SCINTILLA: and its ARP) */
+        uint32_t lw = lsv[MD_TYPE];
+        if (d > 0 && lw != way) {
+            ls_type(way);
+            if (lw)
+                app_say(k == K_ARP ? "ARP ON" : "SEQ ON", k == K_ARP ? "SEQ OFF" : "ARP OFF");
+        } else if (d < 0 && lw == way) {
+            ls_type(0u);
+        }
         lsq.at = plat_ms() | 1u;
         lsq.at_i = MD_TYPE;
         return;
@@ -4719,6 +4726,19 @@ static void encoders(void)
             continue;
         }
 #if FRS_LEAD
+        if (fm.page == PG_SON && e == EN_K4 && b_held(B_OCTUP) && !b_held(B_OCTDN)) {   /* SCINTILLA: NOCTIS (HOME's
+                                          * first: DRUM, DRONE, AURA, BASS), OCT+ held: K4 the LEAD's level, the fifth
+                                          * (OCT+ a hand, its step undone, as OCT-'s on MIXER) */
+            if (!(fm.hold_done >> B_OCTUP & 1u)) {
+                fm.octave = pv.oct;
+                b_used(B_OCTUP);
+            }
+            param_set(P_MX_LEAD, (int32_t)st.v[P_MX_LEAD] + accel(e, d));
+            fm.touched = P_MX_LEAD;
+            fm.touched_enc = (uint8_t)e;
+            fm.touched_at = plat_ms();
+            continue;
+        }
         if ((fm.page == PG_MIXER || (fm.page == PG_NUAGE3 && e == EN_K4)) && b_held(B_OCTDN) && !b_held(B_OCTUP) &&
             e >= EN_K1) {                /* MIXER, OCT- held: K1 .. K3 each track's PAN, K4 the LEAD's level still (it
                                           * has none); CLOUD III's K4, the cloud's (its LEVEL there: admin #744) (OCT- a

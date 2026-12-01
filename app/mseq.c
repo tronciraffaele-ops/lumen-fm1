@@ -468,6 +468,9 @@ static void md_all_stop(void)            /* RELEASE ALL, CUT, an update: the arp
 }
 
 /* ---------------------------------------------------------- knobs --- */
+#if FRS_LSEQ
+static void ls_keep_held(void);          /* (SCINTILLA: app/lseq.c) */
+#endif
 static void md_type(uint32_t way)        /* ARP's or SEQ's ON (way), or OFF (0, KEYS) */
 {
     if (way == md[MD_TYPE])
@@ -522,9 +525,18 @@ static void md_turn(uint32_t i, int32_t d, int32_t accel_d)
         if (i == MD_LEN && md[MD_STEP] > md[MD_LEN])
             md[MD_STEP] = md[MD_LEN];
         if (i == MD_LATCH) {
-            marp.latch = md[MD_LATCH];
-            if (!marp.latch)
-                md_keep_held();
+#if FRS_LSEQ
+            if (mdi != &md_in[0]) {      /* SCINTILLA: the LEAD's arpeggio's LATCH (app/lseq.c) */
+                larp.latch = md[MD_LATCH];
+                if (!larp.latch)
+                    ls_keep_held();
+            } else
+#endif
+            {
+                marp.latch = md[MD_LATCH];
+                if (!marp.latch)
+                    md_keep_held();
+            }
         }
         if ((i == MD_KNOTES || i == MD_LNOTES) && d > 0 && !md[i - 1u])   /* (to CHORD with HARMONY OFF: HARMONY on
                                                                           * too, as KEYS' K2) */
