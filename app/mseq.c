@@ -305,7 +305,13 @@ static void md_rec_off(void)
 /* ------------------------------------------------------- the grid --- */
 static void md_step(int32_t i)
 {
-    uint32_t b = mseq[i];
+    uint32_t b;
+#if FRS_LSEQ
+    if (mdi == MD_LEADI && i == 0 && msq.pos != 0 && evo_hit(2u, 0u) && evo_seq(mseq, md_len()))   /* (SCINTILLA:
+                                          * the LEAD's EVOLVE, at its top) */
+        md_view();
+#endif
+    b = mseq[i];
     msq.pos = (int8_t)i;
     if ((b & 127u) == SQ_TIE)            /* held on through it */
         return;
@@ -315,6 +321,14 @@ static void md_step(int32_t i)
         return;
     }
     msq.skip = -1;
+#if FRS_LSEQ
+    if ((b & 127u) == SQ_REST && msq.tq < 0 && mdi == MD_LEADI && evo_lv[2][1] && evo_hit(2u, 1u)) {   /* (SCINTILLA:
+                                          * the LEAD's CHAOS, a rest plays one of its notes) */
+        int c = caos_note(mseq, md_len());
+        if (c >= 0)
+            b = (uint32_t)c;
+    }
+#endif
     if ((b & 127u) == SQ_REST || msq.tq >= 0)   /* (a take's key down: the take's alone) */
         return;
     if (a_rand(&marp) % 127u >= md[MD_CHANCE])

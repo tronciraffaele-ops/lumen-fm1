@@ -190,9 +190,13 @@ static void ls_xport(uint32_t s, int jumped)   /* MIDI's transport (md_xport's w
 #define LSQ_HEAD 8u
 #define LSQ_ENTRY (4u + 12u + SC_SEQ)
 #define LSQ_BYTES (LSQ_HEAD + NSCENES * LSQ_ENTRY)
+#define LSQ_EVO 9u                       /* (SCINTILLA: EVOLVE and CHAOS, AURA's, BASS's, the LEAD's: two bytes, the first's
+                                          * bit 7 set; 2 bits each: AURA E, C, BASS E in the first, BASS C, LEAD E, C in the
+                                          * second; none: all OFF) */
 #define LSQ_AURA 11u                     /* (noctis-bt 3.9: the settings' last padding byte, AURA's SEQ through ARP: bit 7
                                           * set, bit 0 on, bits 1 .. 2 PER STEP - 1; 0, none: off, 2) */
 _Static_assert(MD_KEPT <= LSQ_AURA, "AURA's SEQ through ARP past the LEAD's settings");
+_Static_assert(MD_KEPT <= LSQ_EVO && LSQ_EVO + 2u <= LSQ_AURA, "EVOLVE and CHAOS between them (SCINTILLA)");
 _Static_assert(LSQ_BYTES <= PLAT_STORE_MAX, "the LEAD's sequences, every slot's, in one object");
 static int ls_read(uint8_t *b)
 {
@@ -231,6 +235,7 @@ static void ls_defaults(void)
         lsv[i] = (uint8_t)md_def(i);
     lsv[MD_TYPE] = 0;
     memset(lsq_steps, SQ_REST, SC_SEQ);
+    memset(evo_lv, 0, sizeof evo_lv);    /* (SCINTILLA: EVOLVE and CHAOS off) */
     sq_arp = 0;                          /* (noctis-bt 3.9: AURA's SEQ through ARP, off; PER STEP 2) */
     sq_arpx = 2u;
 }
@@ -250,6 +255,11 @@ static void ls_load(uint32_t s)          /* slot s's (none, NEW SHARD, a factory
         if (lsv[MD_TYPE] != SQT_SEQ && lsv[MD_TYPE] != SQT_ARP)   /* (SCINTILLA: its arpeggio too) */
             lsv[MD_TYPE] = 0;
         memcpy(lsq_steps, e + 16u, SC_SEQ);
+        if (e[4u + LSQ_EVO] & 0x80u) {   /* (SCINTILLA: EVOLVE and CHAOS) */
+            uint32_t v = (uint32_t)e[4u + LSQ_EVO] | (uint32_t)e[4u + LSQ_EVO + 1u] << 6;
+            for (i = 0; i < 6u; i++)
+                evo_lv[i / 2u][i % 2u] = (uint8_t)(v >> (2u * i) & 3u);
+        }
         if (e[4u + LSQ_AURA] & 0x80u) {  /* (noctis-bt 3.9: AURA's SEQ through ARP, its PER STEP) */
             sq_arp = e[4u + LSQ_AURA] & 1u;
             sq_arpx = (uint8_t)(1u + (e[4u + LSQ_AURA] >> 1 & 3u));
@@ -275,6 +285,13 @@ static int ls_save(uint32_t s)           /* the LEAD's sequence now into slot s'
         e[i] = (uint8_t)(sum >> (8u * i));
     memcpy(e + 4u, lsv, MD_KEPT);
     e[4u + LSQ_AURA] = (uint8_t)(0x80u | sq_arp | (uint32_t)(sq_arpx - 1u) << 1);
+    {                                    /* (SCINTILLA: EVOLVE and CHAOS) */
+        uint32_t v = 0;
+        for (i = 0; i < 6u; i++)
+            v |= (uint32_t)(evo_lv[i / 2u][i % 2u] & 3u) << (2u * i);
+        e[4u + LSQ_EVO] = (uint8_t)(0x80u | (v & 63u));
+        e[4u + LSQ_EVO + 1u] = (uint8_t)(v >> 6 & 63u);
+    }
     memcpy(e + 16u, lsq_steps, SC_SEQ);
     return plat_store_save(OBJ_LSEQ, b, LSQ_BYTES);
 }

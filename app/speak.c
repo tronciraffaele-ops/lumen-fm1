@@ -218,6 +218,12 @@ static void sp_knob_at(uint32_t pg, uint32_t p, uint32_t x, int now)
         sp_add(p == K_LINK ? (on ? "BASS" : "DRONE") : on ? "LINKED" : "NO LINK");
         return;
     }
+    if (p >= K_EVO0 && p < K_EVO0 + 6u) {   /* SCINTILLA */
+        static const char *const LV[4] = {"OFF", "LOW", "MID", "HIGH"};
+        sp_add((p - K_EVO0) % 2u ? "CHAOS " : "EVOLVE ");
+        sp_add(LV[(now ? evo_lv[(p - K_EVO0) / 2u][(p - K_EVO0) % 2u] : x) & 3u]);
+        return;
+    }
     if (p == K_SQARPX) {                 /* noctis-bt 3.9 */
         sp_add("PER STEP ");
         static const char *const PS[4] = {"1 NOTE", "2 NOTES", "3 NOTES", "4 NOTES"};
@@ -1045,7 +1051,7 @@ static void sp_out(const char *kind)
 
 static void sp_dump_knob(uint32_t pg, uint32_t p)
 {
-    uint32_t x, hi = p == K_IDLE ? 60u : p == K_HEAD || p == K_ARP || p == K_SEQ || p == K_SHAPE || (p >= K_LINK && p <= K_LK0 + 3u) ? 1u : p == K_TUNE ? A4_HI : p >= NPARAM ? 0u : PD[p].max;
+    uint32_t x, hi = p == K_IDLE ? 60u : p >= K_EVO0 && p < K_EVO0 + 6u ? 3u : p == K_HEAD || p == K_ARP || p == K_SEQ || p == K_SHAPE || (p >= K_LINK && p <= K_LK0 + 3u) ? 1u : p == K_TUNE ? A4_HI : p >= NPARAM ? 0u : PD[p].max;
 #if LD_CH_PAGE
     if (p == K_LDCH)                     /* (LEAD CH's: a channel's, card #228) */
         hi = PD[P_CH_BASS].max;

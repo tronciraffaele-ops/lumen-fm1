@@ -2142,6 +2142,16 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         return;
     }
 #endif
+    if (p >= (int)K_EVO0 && p < (int)K_EVO0 + 6) {   /* SCINTILLA: EVOLVE, CHAOS */
+        static const char *const LV[4] = {"OFF", "LOW", "MID", "HIGH"};
+        uint32_t lv = evo_lv[(uint32_t)(p - (int)K_EVO0) / 2u][(uint32_t)(p - (int)K_EVO0) % 2u] & 3u;
+        hot = look.at && look.at_p == (uint32_t)p && plat_ms() - look.at < TOUCH_MS;
+        badge_of(x + 7, y + 7, p, -1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, (p - (int)K_EVO0) % 2 ? "CHAOS" : "EVOLVE", hot ? C_LAMP : C_MIST);
+        cv_text(x, y + 15 - oy, &FONT_B, LV[lv], lv ? C_ICE : C_FOG);
+        steps(x + 1, y + 41, w, 4u, lv);
+        return;
+    }
     if (p == (int)K_SQARPX) {            /* noctis-bt 3.9: PER STEP, AURA's SEQ through ARP (slate, SEQ not on with it) */
         char t[2] = "1";
         int32_t e;
@@ -4906,6 +4916,13 @@ static int kinfo(uint32_t p, kinfo_t *K)
         return r;
     }
 #endif
+    if (p >= K_EVO0 && p < K_EVO0 + 6u) {   /* SCINTILLA */
+        static const char *const LV[4] = {"OFF", "LOW", "MID", "HIGH"};
+        uint32_t lv = evo_lv[(p - K_EVO0) / 2u][(p - K_EVO0) % 2u] & 3u;
+        K->name = (p - K_EVO0) % 2u ? "CHAOS" : "EVOLVE"; kv_set(K, LV[lv]); K->n = 4; K->at = lv;
+        K->hot = look.at && look.at_p == p && plat_ms() - look.at < TOUCH_MS;
+        return 1;
+    }
     if (p == K_SQARPX) {                 /* noctis-bt 3.9 */
         K->name = "PER STEP"; kv_int(K->val, (int32_t)sq_arpx, sq_arpx > 1u ? "NOTES" : "NOTE"); K->n = 4; K->at = sq_arpx - 1u;
         K->hot = look.at && look.at_p == p && plat_ms() - look.at < TOUCH_MS;

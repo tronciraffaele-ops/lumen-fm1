@@ -4539,6 +4539,14 @@ static void encoders(void)
                 ways_turn((uint32_t)p, d);
                 continue;
             }
+            if (p >= (int32_t)K_EVO0 && p < (int32_t)K_EVO0 + 6) {   /* SCINTILLA: EVOLVE, CHAOS: OFF, LOW, MID, HIGH */
+                uint8_t *lv = &evo_lv[(uint32_t)(p - (int32_t)K_EVO0) / 2u][(uint32_t)(p - (int32_t)K_EVO0) % 2u];
+                *lv = (uint8_t)clamp((int32_t)*lv + (d > 0 ? 1 : -1), 0, 3);
+                look.at = plat_ms() | 1u;
+                look.at_p = (uint32_t)p;
+                st.dirty = 1;
+                continue;
+            }
             if (p == (int32_t)K_SQARPX) {    /* noctis-bt 3.9: PER STEP, the arpeggio's steps to each of the sequence's */
                 sq_arpx = (uint8_t)clamp((int32_t)sq_arpx + (d > 0 ? 1 : -1), 1, 4);
                 look.at = plat_ms() | 1u;

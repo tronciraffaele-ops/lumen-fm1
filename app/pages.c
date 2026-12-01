@@ -45,6 +45,10 @@ enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PART
        PG_LSEQ, PG_LSEQ2, PG_LSEQ3,      /* noctis-bt 3.7: the LEAD's SEQ, SEQ II, SEQ III (app/lseq.c), as MIDI's */
        PG_LARP2,                         /* SCINTILLA: LEAD ARP II (CHANCE, LATCH) */
 #endif
+       PG_GEVO, PG_BEVO,                 /* SCINTILLA: AURA's and BASS's EVOLVE and CHAOS (ARP's last), */
+#if FRS_LSEQ
+       PG_LEVO,                          /* the LEAD's */
+#endif
        NPAGES };
 #if FRS_MIDI_OUT
 #define NPAGES_RIVER PG_MOUT             /* the pages the schema tells (app.c schema_write): MIDI's are the FM-1's alone */
@@ -110,6 +114,8 @@ enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PART
                                           * track's steps emptied as the take begins, UNDO TAKE has them): app.c recmode */
 #define K_LS0      (K_LK0 + 21u)         /* noctis-bt 3.7: the LEAD's SEQ knobs, MIDI's (K_MD0 + i) for the LEAD (lseq.c) */
 #define K_LSN      (K_LS0 + 22u)         /* noctis-bt: DISPLAY K3, VIEW: PARAM (il parametro grande) o PAGE (la pagina e i suoi quattro) */
+#define K_EVO0     (K_LSN + 1u)          /* SCINTILLA: EVOLVE and CHAOS, K_EVO0 + 2 x track + 0 / 1 (0 AURA, 1 BASS, 2 LEAD;
+                                          * the engine's evo_lv, kept with the scene: lseq.c) */
 #define K_SQARPX   (K_LSN)               /* noctis-bt 3.9: AURA ARP II's K3, PER STEP: SEQ and ARP both on, the arpeggio's steps to
                                           * each of the sequence's, 1 .. 4 (the engine's sq_arpx, the scene's: lseq.c) */
 #if FRS_LEAD
@@ -140,6 +146,8 @@ static const page_t PAGES[NPAGES] = {
     [PG_GDELAY] = {"AURA DELAY", B_EDIT, 1, {P_GD_TIME, P_GD_FB, P_GD_MIX, P_GL_SPACE}},   /* and the reverb */
     [PG_ARP] = {"AURA ARP", B_ARP, 1, {K_ARP, P_ARP_MODE, P_ARP_RATE, P_ARP_RANGE}},
     [PG_ARP2] = {"AURA ARP II", B_ARP, 1, {P_ARP_CHANCE, P_GA_LATCH, K_SQARPX, NPARAM}},
+    [PG_GEVO] = {"AURA EVOLVE", B_ARP, 1, {K_EVO0 + 0u, K_EVO0 + 1u, NPARAM, NPARAM}},   /* SCINTILLA: EVOLVE, CHAOS */
+    [PG_BEVO] = {"BASS EVOLVE", B_ARP, 2, {K_EVO0 + 2u, K_EVO0 + 3u, NPARAM, NPARAM}},
     [PG_SEQ] = {"AURA SEQ", B_SEQ, 1, {K_SEQ, P_SQ_LEN, P_ARP_RATE, P_SQ_GATE}},
     [PG_SEQ2] = {"AURA SEQ II", B_SEQ, 1, {P_SQ_STEP, P_SQ_NOTE, P_SQ_NLEN, P_SQ_ACC}},   /* the steps (RECORD: REC's) */
     [PG_SEQ3] = {"AURA SEQ III", B_SEQ, 1, {P_ARP_CHANCE, P_SQ_TRANS, P_SQ_UNDO, K_RECMODE}},
@@ -235,6 +243,7 @@ static const page_t PAGES[NPAGES] = {
                                           * LATCH (its sequence's knobs, K_LS0 + MD_*) */
     [PG_LNOARP] = {"LEAD ARP", B_ARP, 3, {K_ARP, K_LS0 + 1u, K_LS0 + 2u, K_LS0 + 3u}},
     [PG_LARP2] = {"LEAD ARP II", B_ARP, 3, {K_LS0 + 4u, K_LS0 + 5u, NPARAM, NPARAM}},
+    [PG_LEVO] = {"LEAD EVOLVE", B_ARP, 3, {K_EVO0 + 4u, K_EVO0 + 5u, NPARAM, NPARAM}},
 #else
     [PG_LNOARP] = {"LEAD ARP", B_ARP, 3, {NPARAM, NPARAM, NPARAM, NPARAM}},   /* NOT AVAILABLE FOR LEAD */
 #endif
@@ -304,7 +313,7 @@ static const uint8_t PAGE_ORDER[NPAGES] = {
     /* ENV: DRUM TUNE (1-tap on DRUM), then synth ENV pages */
     PG_IKEDA_TUNE, PG_FORME, PG_GLINT3, PG_BASS3 LD_(PG_LADSR, PG_LFENV) MD_(PG_MNOENV),
     /* ARP: DRUM EVOLVE (1-tap on DRUM: REVERB/PROB/CAOS/EVOLVI), then synth ARP pages */
-    PG_IKEDA2, PG_NOARP, PG_ARP, PG_ARP2, PG_BARP, PG_BARP2 LD_(PG_LNOARP) LQ_(PG_LARP2) MD_(PG_MARP, PG_MARP2, PG_MARP3),
+    PG_IKEDA2, PG_NOARP, PG_ARP, PG_ARP2, PG_GEVO, PG_BARP, PG_BARP2, PG_BEVO LD_(PG_LNOARP) LQ_(PG_LARP2, PG_LEVO) MD_(PG_MARP, PG_MARP2, PG_MARP3),
     /* SEQ: DRUM -> DRUM WRITE on DRUM, then synth SEQ pages */
     PG_IKEDA1, PG_IKEDA_EDIT,
     PG_DSEQ, PG_DSEQ2, PG_DSEQ3, PG_SEQ, PG_SEQ2, PG_SEQ3, PG_BSEQ, PG_BSEQ2, PG_BSEQ3 LD_(PG_LNOSEQ) LQ_(PG_LSEQ, PG_LSEQ2, PG_LSEQ3)
@@ -342,6 +351,7 @@ static const uint8_t TRACK_PAGES[][NTRK_COL] = {
 #if FRS_MIDI_OUT
     {PG_NOARP, PG_ARP2, PG_BARP2 LN_(PG_LNOARP) LQ_(PG_LARP2), PG_MARP3},   /* (MIDI ARP III: the others' second) */
 #endif
+    {PG_NOARP, PG_GEVO, PG_BEVO LN_(PG_LNOARP) LQ_(PG_LEVO) MD_(PG_MARP)},   /* (SCINTILLA: EVOLVE) */
     {PG_DSEQ, PG_SEQ, PG_BSEQ LN_(PG_LNOSEQ) LQ_(PG_LSEQ) MD_(PG_MSEQ)},
     {PG_DSEQ2, PG_SEQ2, PG_BSEQ2 LN_(PG_LNOSEQ) LQ_(PG_LSEQ2) MD_(PG_MSEQ2)},
     {PG_DSEQ3, PG_SEQ3, PG_BSEQ3 LN_(PG_LNOSEQ) LQ_(PG_LSEQ3) MD_(PG_MSEQ3)},

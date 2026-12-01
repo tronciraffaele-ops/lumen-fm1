@@ -380,6 +380,60 @@ static void clock_in(uint32_t now)
 #define SQT_SEQ 2u
 static uint8_t seq[SC_SEQ];
 
+/* SCINTILLA: EVOLVE and CHAOS on the melodic tracks (0 AURA, 1 BASS, 2 LEAD), as the drum's: a level each, 0 OFF, 1 LOW,
+ * 2 MID, 3 HIGH (the app's: kept with the scene, OBJ_LSEQ). EVOLVE: at the top of its sequence (an arpeggio: at the
+ * top of its pattern) now and then two of its notes swap, or one takes another's: the line changes, in its own notes.
+ * CHAOS: on a rest of its sequence now and then one of its notes plays (an arpeggio: a step jumps elsewhere, a rest
+ * plays). Their own RNG: nothing else's draws change */
+static uint8_t evo_lv[3][2];
+static uint32_t evo_rng = 0x2F6B9A1Du;
+static uint32_t evo_rand(void)
+{
+    evo_rng ^= evo_rng << 13;
+    evo_rng ^= evo_rng >> 17;
+    evo_rng ^= evo_rng << 5;
+    return evo_rng;
+}
+static int evo_hit(uint32_t t, uint32_t w)   /* EVOLVE (w 0, a top's chance) or CHAOS (w 1, a step's) on track t now */
+{
+    static const uint8_t P[2][4] = {{0, 32, 64, 112}, {0, 9, 20, 40}};   /* (of 128) */
+    uint32_t lv = evo_lv[t % 3u][w & 1u] & 3u;
+    return lv && (evo_rand() & 127u) < P[w & 1u][lv];
+}
+static uint32_t evo_notes(const uint8_t *q, uint32_t len, uint8_t *at)   /* the steps with a note, up to 32 */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < len && n < 32u; i++)
+        if ((q[i] & 127u) != SQ_REST && (q[i] & 127u) != SQ_TIE)
+            at[n++] = (uint8_t)i;
+    return n;
+}
+static int evo_seq(uint8_t *q, uint32_t len)   /* EVOLVE at the top: 1 a note moved */
+{
+    uint8_t at[32];
+    uint32_t n = evo_notes(q, len, at), r = evo_rand(), i, j;
+    if (n < 2u)
+        return 0;
+    i = at[r % n];
+    j = at[(r >> 8) % n];
+    if (i == j || (q[i] & 127u) == (q[j] & 127u))
+        return 0;
+    if (r >> 16 & 1u) {                  /* two swap (each its accent kept) */
+        uint8_t a = q[i] & 127u;
+        q[i] = (uint8_t)((q[j] & 127u) | (q[i] & SQ_ACC));
+        q[j] = (uint8_t)(a | (q[j] & SQ_ACC));
+    } else {                             /* one takes another's */
+        q[i] = (uint8_t)((q[j] & 127u) | (q[i] & SQ_ACC));
+    }
+    return 1;
+}
+static int caos_note(const uint8_t *q, uint32_t len)   /* CHAOS on a rest: one of its notes (its byte, no accent), -1 */
+{
+    uint8_t at[32];
+    uint32_t n = evo_notes(q, len, at);
+    return n ? (int)(q[at[evo_rand() % n]] & 127u) : -1;
+}
+
 /* GLINT's sequence and the bass's alike, b its steps: a note's LENGTH is its step and the TIEs (the bass's HOLDs) after
  * it. The NOTE step c is, or carries on through its TIEs: its step (-1: none, a rest there, or TIEs after one or from
  * the first step) */
@@ -1541,11 +1595,20 @@ static void bseq_step(int32_t i)
         bseq_view();
         st.dirty = (uint8_t)sound_changed();
     }
+    if (i == 0 && bq.pos != 0 && evo_hit(1u, 0u) && evo_seq(bnote, st.v[P_BQ_STEPS] + 1u))   /* (SCINTILLA: EVOLVE) */
+        bseq_view();
     b = bnote[i] & 127u;
     bq.pos = (int8_t)i;
     bq.skip = -1;
     if (quiet)
         return;
+    if (b == SQ_REST && evo_lv[1][1] && evo_hit(1u, 1u)) {   /* (SCINTILLA: CHAOS, a rest plays one of its notes) */
+        int c = caos_note(bnote, st.v[P_BQ_STEPS] + 1u);
+        if (c >= 0) {
+            bseq_strike((uint32_t)c);
+            return;
+        }
+    }
     if (b == SQ_REST) {
         if (bseq_has_notes())            /* (an empty one cuts nothing: the bass is the keys') */
             bass_stop();
@@ -4116,6 +4179,8 @@ static void seq_run(uint32_t now, int32_t stepn, uint32_t period)   /* stepn: it
     pos = (stepn - sq.start) % (int32_t)len;
     if (pos < 0)
         pos += (int32_t)len;
+    if (pos == 0 && sq.pos != 0 && evo_hit(0u, 0u) && evo_seq(seq, len))   /* (SCINTILLA: EVOLVE, at its top) */
+        seq_view();
     sq.pos = pos;
     take_run(&gtk, st.v[P_SQ_REC] == 2u && st.v[P_SQ_TYPE] == SQT_SEQ, len);
     if (take_reach(&gtk, seq, (uint32_t)pos, SQ_REST)) {   /* (OVERDUB off, the take's first turn: what was there goes
@@ -4134,6 +4199,11 @@ static void seq_run(uint32_t now, int32_t stepn, uint32_t period)   /* stepn: it
     if (pos == sq.skip) {                /* LIVE wrote it a moment ago, and it sounded then */
         sq.skip = -1;
         return;
+    }
+    if ((b & 127u) == SQ_REST && evo_lv[0][1] && evo_hit(0u, 1u)) {   /* (SCINTILLA: CHAOS, a rest plays one of its notes) */
+        int c = caos_note(seq, len);
+        if (c >= 0)
+            b = (uint32_t)c;
     }
     if (sq_arps()) {                     /* SEQ and ARP: its chord into the arpeggio (CHANCE the arpeggio's steps') */
         sarp_set((b & 127u) == SQ_REST ? -1 : seq_note(b), b & SQ_ACC ? 127u : 90u);
@@ -4414,6 +4484,29 @@ static void arp_step(arp_t *a, uint32_t mode, uint32_t range, uint32_t chance, u
     while (skip-- > 0)
         arp_advance(a, mode, count);
     arp_advance(a, mode, count);
+    {                                    /* SCINTILLA: EVOLVE (at its pattern's top, two notes swap places) and CHAOS (a
+                                          * step jumps elsewhere, a rest plays) on the melodic tracks' arpeggios */
+        int t = a == &arp || a == &sarp ? 0 : a == &barp ? 1 : -1;
+#if FRS_LEAD && FRS_MIDI_OUT
+        if (a == &larp)
+            t = 2;
+#endif
+        if (t >= 0) {
+            if (a->idx == 0 && a->pn > 1u && evo_hit((uint32_t)t, 0u)) {
+                uint32_t r = evo_rand(), x = r % a->pn, y = (r >> 8) % a->pn;
+                int8_t nt = a->play[x];
+                float pr = a->pprs[x];
+                a->play[x] = a->play[y];
+                a->pprs[x] = a->pprs[y];
+                a->play[y] = nt;
+                a->pprs[y] = pr;
+            }
+            if (evo_lv[t][1] && evo_hit((uint32_t)t, 1u)) {
+                a->rest = 0;
+                a->idx = (int32_t)(evo_rand() % (uint32_t)count);
+            }
+        }
+    }
     at = a->idx % (int32_t)a->pn;
     note = a->play[at] + 12 * (a->idx / (int32_t)a->pn);   /* (OCTAVE: the engine's) */
     if (note > 127)
