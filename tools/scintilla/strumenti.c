@@ -80,7 +80,7 @@ int main(int argc, char **argv)
     for (int k = 0; k < np; k++) {
         const uint8_t *v = aura ? GLINT_PRESET[k] : LEAD_PRESET[k];
         const char *nm = aura ? GLINT_NAME[k] : LEAD_PRESET_NAME[k];
-        if (dir && k >= np - 3) {
+        if (dir && (getenv("TUTTI") || k >= np - 3)) {
             float *l, *r; int n; char fn[512];
             frase(aura, v, 0, &l, &r, &n);
             snprintf(fn, sizeof fn, "%s/%s-%s.wav", dir, aura ? "aura" : "lead", nm);

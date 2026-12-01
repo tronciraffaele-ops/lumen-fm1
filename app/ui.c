@@ -6087,7 +6087,7 @@ static void logo_style(float t)
             }
             text_c(120, 76, &FONT_L, "NOCTIS", bone, 2);
             text_c(120, 108, &FONT_B, "B T", C_LAMP, 3);
-            text_c(120, 134, &FONT_S, "SCINTILLA", C_ICE, 2);   /* SCINTILLA */
+            text_c(120, 134, &FONT_S, "LUMEN", C_ICE, 2);   /* SCINTILLA */
         } else {                         /* NIGHT: una scala a led che respira sotto il nome */
             for (i = 0; i < 28; i++) {
                 float p = 0.5f + 0.5f * sn(t * 0.7f + (float)i * 0.23f);
@@ -6096,7 +6096,7 @@ static void logo_style(float t)
             }
             text_c(120, 44, &FONT_L, "NOCTIS", bone, 2);
             text_c(120, 78, &FONT_B, "B T", C_RED, 3);
-            text_c(120, 104, &FONT_B, "SCINTILLA", C_LAMP, 3);   /* SCINTILLA */
+            text_c(120, 104, &FONT_B, "LUMEN", C_LAMP, 3);   /* SCINTILLA */
         }
         text_c(120, 192, &FONT_S, "DRONE  GLITCH  MIDI", C_MIST, 1);
         {
@@ -6109,89 +6109,104 @@ static void logo_style(float t)
     }
 }
 
-/* SCINTILLA: the opening. A spark at the middle (0 .. 0.9 s: its core flares, eight rays, sparks flying out and
- * falling), the word SCINTILLA a letter at a time (0.7 .. 1.9 s, each lit orange then white), then NOCTIS under it,
- * small and spaced (1.9 .. 2.6 s): the studio's name. The spark stays above the word as a small star that twinkles.
- * t: seconds since it began (still, or ANIMATIONS LOW: the last frame) */
+/* LUMEN (once SCINTILLA, a name another FM-1 firmware has): the opening, light. Dark; a point of light swells into
+ * a soft halo where the word will be (0 .. 1 s); LUMEN comes out of the light, from its middle out, each letter white
+ * then its own colour, as the light gives itself to it (0.9 .. 2 s); a thin line drawn from its middle divides LUMEN
+ * from N O C T I S, the studio, under it (1.6 .. 2.8 s). t: seconds since it began (still, or ANIMATIONS LOW: the last frame) */
 static float sc_ease(float x) { x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; return x * x * (3.0f - 2.0f * x); }
-static void logo_scintilla(float t)
+static void glow(int32_t cx, int32_t cy, int32_t R, uint16_t c, float k)   /* a soft disc: dim at its edge, white
+                                                                             * at its middle (k: its strength) */
 {
-    static const char W[] = "SCINTILLA";
-    uint16_t bone = RGB(236, 228, 216), hot = RGB(255, 196, 120);
-    const int32_t cx = 120, cy = 74, wy = 98, ny = 146;
+    int32_t r, dy;
+    for (r = R; r >= 1; r -= 2) {
+        float e = 1.0f - (float)r / (float)(R + 1);
+        int32_t a = (int32_t)(k * 40.0f * e * fm_sqrtf(e));
+        uint16_t col = mix565(C_BG, r < R / 4 + 1 ? mix565(c, C_WHITE, 20) : c, a > 32 ? 32 : a);
+        for (dy = -r; dy <= r; dy++) {
+            int32_t w = (int32_t)fm_sqrtf((float)(r * r - dy * dy));
+            hline(cx - w, cx + w, cy + dy, col);
+        }
+    }
+}
+static void flame(int32_t x, int32_t yb, int32_t h0, float t, float ph, float k, float gk)   /* a small torch flame standing
+                                                                             * on yb, flickering (k: how lit) */
+{
+    uint16_t edge = RGB(255, 128, 36), body = RGB(255, 196, 92), core = RGB(255, 244, 214);
+    float h = (float)h0 * (0.6f + 0.4f * k) * (1.0f + 0.09f * fm_sinf(t * 11.0f + ph) + 0.05f * fm_sinf(t * 17.3f + 2.0f * ph));
+    float hw = (float)h0 * 0.26f, sway = 2.2f * fm_sinf(t * 5.1f + ph) + 1.0f * fm_sinf(t * 9.7f + 3.0f * ph);
+    int32_t i, n = (int32_t)h, a = (int32_t)(32.0f * k);
+    if (gk > 0.0f)
+        glow(x, yb - n / 3, h0, RGB(255, 150, 60), gk * k);
+    for (i = 0; i < n; i++) {
+        float u = (float)i / h, e = (1.0f - u) / 0.72f, w;
+        int32_t xc = x + (int32_t)(sway * u * u), y = yb - i;
+        w = u < 0.28f ? hw * fm_sqrtf(1.0f - ((0.28f - u) / 0.28f) * ((0.28f - u) / 0.28f)) : hw * e * (1.45f - 0.45f * e);
+        hline(xc - (int32_t)w, xc + (int32_t)w, y, mix565(C_BG, edge, a));
+        if (w > 1.5f)
+            hline(xc - (int32_t)(w * 0.6f), xc + (int32_t)(w * 0.6f), y, mix565(C_BG, body, a));
+        if (u < 0.55f && w > 2.0f)
+            hline(xc - (int32_t)(w * 0.28f), xc + (int32_t)(w * 0.28f), y, mix565(C_BG, core, a));
+    }
+}
+static void logo_lumen(float t, float out)   /* out: how loud it plays, the little flames below rise with it */
+{
+    static const char W[] = "LUMEN";
+    const int32_t nw = (int32_t)sizeof W - 1, cx = 120, wy = 84, cy = 100, ly = 128, ny = 138;
+    uint16_t warm = RGB(255, 226, 170), bone = RGB(236, 228, 216);
     int32_t b, i;
     for (b = 0; b < 2; b++) {
         band(b ? 144 : 0, b ? 96 : 144);
         cv_rect(0, 0 - oy, 240, 240, C_BG);
-        /* the spark */
-        if (t < 1.6f) {
-            float a = t / 0.9f, flare = a < 1.0f ? fm_sinf(3.14159f * a) : 0.0f;
-            int32_t r = (int32_t)(2.0f + 9.0f * flare);
-            if (a < 1.0f) {
-                for (i = 0; i < 8; i++) {            /* rays */
-                    float ang = 0.7854f * (float)i + 0.39f, len = 10.0f + 46.0f * sc_ease(a);
-                    float inner = 6.0f + 30.0f * sc_ease(a * 1.4f - 0.4f);
-                    uint16_t c = mix565(C_BG, i & 1 ? C_LAMP : hot, (int32_t)(32.0f * (1.0f - a)));
-                    cv_line(cx + (int32_t)(inner * fm_cosf(ang)), cy + (int32_t)(inner * fm_sinf(ang)) - oy,
-                            cx + (int32_t)(len * fm_cosf(ang)), cy + (int32_t)(len * fm_sinf(ang)) - oy, c);
-                }
-                {                                    /* its core: a round glow, white at the middle */
-                    int32_t dy;
-                    for (dy = -r; dy <= r; dy++) {
-                        int32_t w = (int32_t)fm_sqrtf((float)(r * r - dy * dy));
-                        hline(cx - w, cx + w, cy + dy, mix565(C_LAMP, C_WHITE, (int32_t)(32.0f * flare) - (dy < 0 ? -dy : dy) * 2));
-                    }
-                }
-            }
-            for (i = 0; i < 28; i++) {               /* sparks flying out, slowing, falling, going out */
-                uint32_t h = (uint32_t)i * 2654435761u;
-                float ang = 6.2832f * (float)(h >> 8 & 1023u) / 1024.0f, sp = 40.0f + 70.0f * (float)(h >> 20 & 255u) / 255.0f;
-                float k = 1.0f - fm_expf(-t * 3.0f), d = sp * k * 0.9f, fall = 30.0f * t * t;
-                float life = 1.0f - t / (0.9f + 0.7f * (float)(h & 255u) / 255.0f);
-                if (life <= 0.0f)
-                    continue;
-                cv_rect(cx + (int32_t)(d * fm_cosf(ang)), cy + (int32_t)(d * fm_sinf(ang) + fall) - oy, 2, 2,
-                        mix565(C_BG, i % 3 ? C_LAMP : hot, (int32_t)(32.0f * life)));
-            }
+        if (t < 2.0f) {                          /* the light: a point that swells, then gives itself to the word */
+            float in = sc_ease(t / 1.0f), out = 1.0f - sc_ease((t - 1.1f) / 0.9f), br = 0.85f + 0.15f * fm_sinf(t * 7.0f);
+            glow(cx, cy, (int32_t)(4.0f + 44.0f * in), warm, (0.4f + 0.6f * in) * out * br);
         }
-        if (t > 0.6f) {                          /* the spark at rest: a small star that twinkles */
-            float tw = 0.65f + 0.35f * fm_sinf(t * 5.0f), in = sc_ease((t - 0.6f) / 0.5f);
-            int32_t L = (int32_t)(3.0f + 5.0f * tw * in);
-            uint16_t c = mix565(C_BG, hot, (int32_t)(32.0f * in));
-            hline(cx - L, cx + L, cy, c);
-            cv_rect(cx, cy - L - oy, 1, 2 * L + 1, c);
-            cv_rect(cx - 1, cy - 1 - oy, 3, 3, mix565(C_BG, C_WHITE, (int32_t)(32.0f * in)));
+        if (t > 2.0f) {                          /* torches: the light stays, burning by the word */
+            float k = sc_ease((t - 2.0f) / 0.8f);
+            int32_t tw = text_tw(&FONT_L, W, 4);
+            (void)tw;
+            flame(cx, wy - 12, 26, t, 0.0f, k, 0.22f);   /* one, above the word, clear of it */
         }
-        /* SCINTILLA, a letter at a time */
-        {
-            int32_t tw = text_tw(&FONT_L, W, 2), x0 = 120 - tw / 2, n;
-            char one[2] = {0, 0}, pre[12];
-            float shown = (t - 0.7f) / 1.2f * 9.0f;
-            n = shown <= 0.0f ? 0 : shown >= 9.0f ? 9 : (int32_t)shown + 1;
-            for (i = 0; i < n; i++) {
-                float age = shown - (float)i;   /* (just lit: orange; then white) */
+        {                                        /* LUMEN out of the light, from its middle out: white, then its colour */
+            int32_t tw = text_tw(&FONT_L, W, 4), x0 = 120 - tw / 2;
+            char one[2] = {0, 0}, pre[8];
+            for (i = 0; i < nw; i++) {
+                int32_t from_mid = i - nw / 2 < 0 ? nw / 2 - i : i - nw / 2;
+                float age = (t - 0.9f - 0.15f * (float)from_mid) / 0.7f;
                 uint32_t k;
+                if (age <= 0.0f)
+                    continue;
                 for (k = 0; k < (uint32_t)i; k++)
                     pre[k] = W[k];
                 pre[i] = 0;
                 one[0] = W[i];
-                text_t(x0 + (i ? text_tw(&FONT_L, pre, 2) + 2 : 0), wy, &FONT_L, one,
-                       age < 1.0f ? mix565(C_LAMP, bone, (int32_t)(32.0f * sc_ease(age))) : bone, 2);
+                text_t(x0 + (i ? text_tw(&FONT_L, pre, 4) + 4 : 0), wy, &FONT_L, one,
+                       age < 1.0f ? mix565(mix565(warm, C_WHITE, (int32_t)(32.0f * sc_ease(age * 2.5f))), bone,
+                                           (int32_t)(32.0f * sc_ease(age))) : bone, 4);
             }
         }
-        /* NOCTIS, the studio */
-        if (t > 1.9f) {
-            float in = sc_ease((t - 1.9f) / 0.7f);
-            uint16_t c = mix565(C_BG, C_MIST, (int32_t)(32.0f * in));
-            int32_t half = (int32_t)(36.0f * in);
-            hline(120 - half, 120 + half, ny - 6, mix565(C_BG, C_STEEL, (int32_t)(32.0f * in)));
-            text_c(120, ny, &FONT_S, "N O C T I S", c, 2);
+        if (t > 1.6f) {                          /* the line between LUMEN and NOCTIS, drawn from its middle */
+            float o = sc_ease((t - 1.6f) / 0.7f);
+            int32_t half = (int32_t)(2.0f + 70.0f * o);
+            hline(cx - half, cx + half, ly, mix565(C_BG, warm, (int32_t)(26.0f * o)));
+            hline(cx - half / 3, cx + half / 3, ly, mix565(C_BG, C_WHITE, (int32_t)(20.0f * o)));
+        }
+        if (t > 2.6f) {                          /* a row of little flames breathing under the name (NIGHT's leds once) */
+            float k = sc_ease((t - 2.6f) / 1.0f);
+            for (i = 0; i < 15; i++) {
+                float p = 0.5f + 0.5f * fm_sinf(t * 1.1f + (float)i * 0.61f);
+                flame(8 + i * 16, 202, 8 + (int32_t)((10.0f + 18.0f * out) * p), t, (float)i * 1.7f, k, 0.0f);
+            }
+        }
+        if (t > 2.1f) {                          /* NOCTIS, the studio */
+            float in = sc_ease((t - 2.1f) / 0.7f);
+            text_c(120, ny, &FONT_S, "N O C T I S", mix565(C_BG, C_MIST, (int32_t)(32.0f * in)), 2);
         }
         {
             char v[16] = {0};
             text_cat(v, "v");
             text_cat(v, APP_VERSION);
-            text_c(120, 214, &FONT_S, v, mix565(C_BG, C_SLATE, (int32_t)(32.0f * sc_ease((t - 2.2f) / 0.6f))), 1);
+            text_c(120, 214, &FONT_S, v, mix565(C_BG, C_SLATE, (int32_t)(32.0f * sc_ease((t - 2.6f) / 0.6f))), 1);
         }
         band_lcd((uint32_t)oy);
     }
@@ -6199,7 +6214,10 @@ static void logo_scintilla(float t)
 
 static void logo_scene(float t, int still)
 {
-    logo_scintilla(still ? 9.0f : t);   /* (SCINTILLA: its own opening, every style; the old ones below kept, unused) */
+    {
+        live_t L = live_now(still);
+        logo_lumen(still ? 9.0f : t, L.out);
+    }       /* (LUMEN: its own opening, every style; the old ones below kept, unused) */
     return;
 #if defined PLAT_HOST && !defined PLAT_WEB
     {                                    /* SCINTILLA: STILE=0|1|2 nel simulatore, per fotografare le tre schermate */
@@ -6256,7 +6274,7 @@ static void logo_scene(float t, int still)
         }
         /* SCINTILLA: il nome sotto il logo di NOCTIS, su una fascia scura (le barre passano dietro) */
         cv_rect(ML, 134 - oy, MR - ML + 1, 16, C_BG);
-        text_c(120, 134, &FONT_B, "SCINTILLA", C_LAMP, 3);
+        text_c(120, 134, &FONT_B, "LUMEN", C_LAMP, 3);
         /* Crisp NOCTIS typography */
         text_c(120, 44, &FONT_S, APP_SITE, C_LAMP, 2);
         text_c(120, 160, &FONT_XS, APP_TAGLINE, C_ICE, 1);
