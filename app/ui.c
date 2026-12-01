@@ -2086,6 +2086,22 @@ static const char *cell_name(int p)
     return pd_name((uint32_t)p);
 }
 
+/* LUMEN 1.0.1: where a setting stands, 0..1, for its bar: the presets and kits in their families' order (app.c ord_of),
+ * so the bar walks with the knob instead of jumping between the numbers */
+static uint32_t pidx(int p)   /* its place, for the dots of a short list (the kits: in families) */
+{
+    const pord_t *o = ord_of((uint32_t)p);
+    uint32_t v = pv_shown(p);
+    return o && v <= PD[p].max ? ord_pos(o, v) : v;
+}
+static float pfrac(int p)
+{
+    const pord_t *o = ord_of((uint32_t)p);
+    uint32_t v = pv_shown(p);
+    if (o && v <= PD[p].max)
+        return o->n > 1u ? (float)ord_pos(o, v) / (float)(o->n - 1u) : 0.0f;
+    return PD[p].max ? (float)v / (float)PD[p].max : 0.0f;
+}
 static void cell_w(int32_t x, int32_t y, int p, int32_t w);
 static void cell(int32_t x, int32_t y, int p) { cell_w(x, y, p, 96); }
 #if FRS_LEAD
@@ -2450,12 +2466,12 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         return;
     }
     if (PD[p].max <= 16u && f != F_PCT)
-        steps(x + 1, y + 43, w, PD[p].max + 1u, pv_shown(p));
+        steps(x + 1, y + 43, w, PD[p].max + 1u, pidx(p));
     else if (times_p(p))                 /* (a factor: from its x1.00) */
         gauge_times(x, y + 43, w, p, ui_off ? C_SLATE : hot ? C_LAMP : C_ICE);
     else
         gauge(x, y + 43, w, step_len_p(p) >= 0 ? (st.v[step_len_p(p)] ? (float)st.v[p] / (float)st.v[step_len_p(p)] : 0.0f)
-                                               : (float)pv_shown(p) / (float)PD[p].max,
+                                               : pfrac(p),
               ui_off ? C_SLATE : hot ? C_LAMP : C_ICE);
     ui_off = 0;
     if (mod_of((uint32_t)p) != 0.0f && PD[p].max > 16u) {   /* an LFO on it: where it is now, in ice */
@@ -4859,7 +4875,7 @@ static int noctis_knob_banner(void)
         if (times_p(p))
             gauge_times(ML + 8, 89, MR - ML - 16, p, C_LAMP);
         else
-            gauge(ML + 8, 89, MR - ML - 16, (float)pv_shown(p) / (float)PD[p].max, C_LAMP);
+            gauge(ML + 8, 89, MR - ML - 16, pfrac(p), C_LAMP);
         return 1;
     }
 
@@ -5080,7 +5096,7 @@ static void st_ladder(int32_t x, int32_t y, int32_t w, int32_t h, int32_t n, flo
     for (i = 0; i < n; i++)
         cv_rect(x + i * sw, y - oy, sw - 2, h, (float)i / (float)n < f ? c : off);
 }
-static float st_frac(uint32_t p) { return PD[p].max ? (float)pv_shown((int)p) / (float)PD[p].max : 0.0f; }
+static float st_frac(uint32_t p) { return pfrac((int)p); }
 static void st_steps(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t n, uint32_t at, uint16_t c, uint16_t off)
 {
     uint32_t i;
@@ -5289,7 +5305,7 @@ static void style_night(void)
             nm = cell_name((int)p);
             value_text((int)p, (uint8_t)pv_shown((int)p), vt);
             K.n = 0; K.frac = st_frac(p);
-            if (PD[p].max <= 16u && PD[p].fmt != F_PCT && PD[p].fmt != F_LTGT) { K.n = PD[p].max + 1u; K.at = pv_shown((int)p); }
+            if (PD[p].max <= 16u && PD[p].fmt != F_PCT && PD[p].fmt != F_LTGT) { K.n = PD[p].max + 1u; K.at = pidx((int)p); }
         } else {
             kinfo(p, &K);
             nm = K.name;
@@ -5302,7 +5318,7 @@ static void style_night(void)
         text_t(10, 35, st_fit(cell_name((int)p), 220, &FONT_B, &FONT_S), cell_name((int)p), NIGHT_K[fk], 0);
         value_big(10, 54, (int)p, 220, &FONT_L, ST_BONE, 0);
         K.n = 0; K.frac = st_frac(p);
-        if (PD[p].max <= 16u && PD[p].fmt != F_PCT && PD[p].fmt != F_LTGT) { K.n = PD[p].max + 1u; K.at = pv_shown((int)p); }
+        if (PD[p].max <= 16u && PD[p].fmt != F_PCT && PD[p].fmt != F_LTGT) { K.n = PD[p].max + 1u; K.at = pidx((int)p); }
     } else {
         kinfo(p, &K);
         text_t(10, 35, st_fit(K.name, 220, &FONT_B, &FONT_S), K.name, NIGHT_K[fk], 0);
@@ -5646,7 +5662,7 @@ static void middle(float t)
             if (times_p(p))              /* (a factor: from its x1.00) */
                 gauge_times(60, 92, 120, p, C_LAMP);
             else
-                gauge(60, 92, 120, (float)pv_shown(p) / (float)PD[p].max, C_LAMP);
+                gauge(60, 92, 120, pfrac(p), C_LAMP);
         }
     } else if (fm.page == PG_SON) {
         noctis_home(t);
