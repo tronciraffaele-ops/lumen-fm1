@@ -2559,7 +2559,7 @@ static void param_set(int p, int32_t x)
         ikeda_engine_t *ik = noctis_ikeda();
         if (ik) {
             ik->on = st.v[P_IK_ON] ? 1u : 0u;
-            ik->kit = (uint8_t)(st.v[P_IK_KIT] % 10u);
+            ik->kit = (uint8_t)(st.v[P_IK_KIT] % IK_NKIT);
             ik->level = (float)st.v[P_IK_LVL] * (1.0f / 127.0f);
             ik->rev_send = (float)st.v[P_IK_REV] * (1.0f / 127.0f);
             ik->prob = st.v[P_IK_PROB];

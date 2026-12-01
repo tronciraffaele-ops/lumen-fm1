@@ -30,9 +30,11 @@ typedef struct {
     float pan_r;
 } ikeda_voice_t;
 
+#define IK_NKIT 12u           /* (SCINTILLA: 10 ACID, 11 FUZZ after noctis's ten; a scene's kit keeps its number) */
+
 typedef struct {
     uint8_t on;
-    uint8_t kit;          /* 0=IKEDA, 1=TR-808, 2=TR-909, 3=INDUST */
+    uint8_t kit;          /* 0 .. IK_NKIT - 1: GLITCH, 808, 909, INDUST, PULSE, CR-78, DUB, 8-BIT, MUTANT, FLARE, ACID, FUZZ */
     uint8_t pat_idx;      /* 0..IKEDA_NPATS-1 */
     uint8_t step;         /* 0..31 */
     uint8_t len;          /* 1..32 */

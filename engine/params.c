@@ -32,13 +32,14 @@ typedef struct {
                                           * and DEPTH last, card #199) */
 #define LFO_T_XM 84u                     /* (LFO 1's RATE, the first of the LFOs' six: LFO_TGT) */
 #define NDRONE 33u                       /* the settings a drone preset sets (DRONE_P, below) */
-#define NDPRESET 50u
-#define NGPRESET 36u
+#define NDPRESET 53u                     /* (SCINTILLA: ACID, ACID SQ, FUZZ after noctis's 50) */
+#define NGPRESET 39u                     /* (SCINTILLA: ACID, ACID SQ, FUZZ after noctis's 36) */
 #define NPULSE 7u                        /* PULSE's choices: OFF, then its divisions (PULSE_TICKS, below) */
 #if FRS_LEAD
-#define NLPRESET 33u                     /* LEAD's presets (LEAD_PRESET, below) + NOCTIS Ikeda, Raw, Utopia & Blaze presets */
+#define NLPRESET 36u                     /* LEAD's presets (LEAD_PRESET, below) + NOCTIS Ikeda, Raw, Utopia & Blaze presets
+                                          * + SCINTILLA's ACID, ACID SQ, FUZZ (after CUSTOM: see LP_ROW) */
 #define LP_MOSS 0u                       /* MOSS, the first LEAD's sound, LEAD's at every start */
-#define LP_CUSTOM NLPRESET               /* CUSTOM, PRESET's last choice (admin #873, #875): no preset's sound, the
+#define LP_CUSTOM 33u                    /* CUSTOM, PRESET's choice after noctis's (SCINTILLA's after it) (admin #873, #875): no preset's sound, the
                                           * settings as they are; a number past the presets read so (lead_in) */
 #endif
 static const pdesc_t PD[NPARAM] = {
@@ -268,7 +269,7 @@ static const pdesc_t PD[NPARAM] = {
     /* LEAD (card #144): its preset EMBER (LEAD_PRESET's, below: the first LEAD's sound): a warm saw, a little square in
      * it, the second oscillator a few cents up; the filter half open, the envelope opening it more; a short glide; its
      * own delay a quarter second, a few echoes, into the cloud */
-    [P_LD_PRESET] = {"PRESET", LP_CUSTOM, LP_MOSS, F_LPRESET},   /* (LEAD_PRESET_NAME's, then CUSTOM) */
+    [P_LD_PRESET] = {"PRESET", NLPRESET, LP_MOSS, F_LPRESET},   /* (LEAD_PRESET_NAME's, CUSTOM at 33, then SCINTILLA's) */
     [P_LD_WAVE] = {"WAVE", 128, 24, F_LWAVE},          /* SAW (0) .. SQUARE (64) .. PULSE (127), WHISTLE (128) */
     [P_LD_CUT] = {"FILTER", 127, 58, F_LCUT},          /* 60 HZ .. 12 KHZ */
     [P_LD_MODE] = {"MODE", 1, 0, F_LMODE},             /* MONO, POLY */
@@ -334,7 +335,7 @@ static const pdesc_t PD[NPARAM] = {
     [P_FREEZE] = {"FREEZE", 1, 0, F_ONOFF},
     /* NOCTIS: 32-step Multi-Kit Procedural Drum Engine & Scene Chain (Song Mode) */
     [P_IK_ON] = {"DRUM", 1, 0, F_ONOFF},
-    [P_IK_KIT] = {"KIT", 9, 0, F_IKKIT},
+    [P_IK_KIT] = {"KIT", IK_NKIT - 1u, 0, F_IKKIT},   /* (SCINTILLA: ACID, FUZZ after the ten) */
     [P_IK_PAT] = {"PATTERN", 84, 0, F_IKPAT},
     [P_IK_LVL] = {"LEVEL", 127, 72, F_PCT},
     [P_IK_REV] = {"REVERB", 127, 26, F_PCT},
@@ -592,7 +593,8 @@ static const char *const GLINT_NAME[NGPRESET] = {"ICE", "BELL", "BLIP", "GLASS",
                                                  "BOWED", "WARM LEAD", "BRASS", "SQUARE", "SUB LEAD", "STRINGS", "REED",
                                                  "PIANO", "PULSE PING", "PULSE ULTRA", "GLITCH CLK", "PULSE CODE",
                                                  "CLANG FM", "SHARD GRIT", "RUST BELL", "MUTANT MLT", "CIRCUIT BND",
-                                                 "FLARE KEYS", "FLARE PLK", "MUTANT BMB", "MUTANT GLS"};
+                                                 "FLARE KEYS", "FLARE PLK", "MUTANT BMB", "MUTANT GLS",
+                                                 "ACID", "ACID SQ", "FUZZ"};
 static const uint8_t GLINT_PRESET[NGPRESET][10] = {
     /* RATIO BRIGHT DECAY LEVEL OCTAVE SPACE RELEASE ATTACK PING SUSTAIN (RELEASE as DECAY let each go before it:
      * glint_release_of) */
@@ -635,6 +637,10 @@ static const uint8_t GLINT_PRESET[NGPRESET][10] = {
     {1, 52, 42, 94, 1, 68, 52, 0, 82, 0},       /* BLAZE PLK: silky melodic deep-house arp pluck */
     {7, 56, 28, 95, 0, 72, 44, 0, 118, 0},      /* UTOPIA BMB: hollow organic bamboo marimba */
     {8, 46, 92, 84, 2, 95, 88, 0, 78, 0},       /* UTOPIA GLS: fragile eerie glass music-box chime */
+    /* SCINTILLA: the acid ones, low and dry, the index as a filter's sweep (PING: bright at the strike, down to half) */
+    {1, 100, 45, 92, 0, 25, 30, 0, 127, 40},    /* ACID: a saw's harmonics, a squelch on each note */
+    {3, 100, 45, 92, 0, 25, 30, 0, 127, 40},    /* ACID SQ: the odd ones, a square's */
+    {1, 127, 80, 86, 1, 35, 50, 0, 20, 100},    /* FUZZ: the index at its top, held: buzzing, rough */
 };
 /* the drone's presets (PRESETS turns them): each sets the NDRONE settings in DRONE_P, the three layers (their
  * levels, their pages and their second pages, CHOIR III's SOFT) and the drone's own (DRONE TONE but FULLNESS,
@@ -645,7 +651,7 @@ static const uint8_t DRONE_P[NDRONE] = {P_CHOEUR, P_PARTIELS, P_SOUFFLE, P_CHALE
                                         P_MOUVEMENT, P_VITESSE, P_MAREE, P_PERIODE, P_TIMBRE, P_ESPACE, P_CH_SHAPE,
                                         P_CH_INTERVAL, P_CH_RESO, P_CH_TYPE, P_PA_EVOLVE, P_PA_BEAT, P_PA_FORMANT,
                                         P_PA_PEAK, P_BR_GRAIN, P_BR_PITCH, P_BR_TONE, P_BR_AIR, P_CH_SOFT};
-static const char *const DRONE_NAME[NDPRESET + 1u] = {"CUSTOM", "MIST", "CATHEDRAL", "GLACIER", "ABYSS", "AURORA", "EMBER", "TIDE", "DUST", "WIND", "ORGAN", "HOLLOW", "VOWEL", "SHIMMER", "CHANTER", "ENSEMBLE", "BELLS", "NOCTURNE", "HAZE", "PULSE", "RIME", "DEEP", "SPECTRAL", "RUST", "STILL", "VELVET", "CHROME", "SWARM", "FOGHORN", "SOLAR", "CAVE", "GLASS HARP", "MONK", "STATIC", "LULLABY", "STORM", "PRISM", "PULSE SINE", "PULSE SUB", "PULSE PHASE", "GLITCH DATA", "RAW SAW", "NOISE WALL", "IRON CLANG", "ACID STATIC", "RUST CHOIR", "MUTANT HUM", "FLARE PAD", "FLARE VOX", "MUTANT LAB", "RUNAWAY PAD"};
+static const char *const DRONE_NAME[NDPRESET + 1u] = {"CUSTOM", "MIST", "CATHEDRAL", "GLACIER", "ABYSS", "AURORA", "EMBER", "TIDE", "DUST", "WIND", "ORGAN", "HOLLOW", "VOWEL", "SHIMMER", "CHANTER", "ENSEMBLE", "BELLS", "NOCTURNE", "HAZE", "PULSE", "RIME", "DEEP", "SPECTRAL", "RUST", "STILL", "VELVET", "CHROME", "SWARM", "FOGHORN", "SOLAR", "CAVE", "GLASS HARP", "MONK", "STATIC", "LULLABY", "STORM", "PRISM", "PULSE SINE", "PULSE SUB", "PULSE PHASE", "GLITCH DATA", "RAW SAW", "NOISE WALL", "IRON CLANG", "ACID STATIC", "RUST CHOIR", "MUTANT HUM", "FLARE PAD", "FLARE VOX", "MUTANT LAB", "RUNAWAY PAD", "ACID", "ACID SQ", "FUZZ"};
 static const uint8_t DRONE_PRESET[NDPRESET][NDRONE] = {
     /* CHO PAR SOU WAR DET FIL TIL ODD STR BRES COL SPR ATT REL MOT RAT TID PER TIM SPA SHP INT CRES TYP EVO BEAT
      * FORM PEAK GRN PIT TONE AIR SOFT (SOFT 0 in each: as they were made, before it) */
@@ -699,6 +705,10 @@ static const uint8_t DRONE_PRESET[NDPRESET][NDRONE] = {
     {98, 92, 28, 18, 45, 46, 62, 25, 0, 65, 15, 105, 65, 92, 40, 30, 30, 50, 56, 85, 0, 1, 40, 1, 20, 0, 76, 98, 0, 1, 55, 18, 70},            /* BLAZE VOX: pitched-down soulful The Blaze vocal choir */
     {22, 112, 42, 5, 22, 62, 28, 35, 55, 95, 85, 115, 55, 105, 38, 35, 25, 45, 74, 92, 0, 3, 15, 0, 45, 20, 98, 45, 0, 2, 78, 18, 60},         /* UTOPIA LAB: sterile clinical glass-harmonic drone */
     {112, 52, 18, 18, 72, 50, 58, 30, 0, 60, 10, 118, 90, 100, 50, 38, 35, 50, 60, 86, 80, 1, 22, 0, 20, 10, 85, 25, 0, 1, 60, 12, 40},        /* JESSICA PAD: dark emotional Utopia string-choir tension */
+    /* SCINTILLA: the acid ones: the choir alone, driven, its filter low and ringing, TIDE sweeping it; FUZZ all of it rough */
+    {120, 0, 0, 100, 30, 30, 60, 30, 0, 50, 0, 90, 10, 40, 30, 50, 100, 30, 40, 35, 0, 0, 110, 0, 0, 0, 85, 0, 0, 1, 64, 0, 0},  /* ACID: a saw choir, resonant, its filter swept */
+    {120, 0, 0, 100, 30, 30, 60, 30, 0, 50, 0, 90, 10, 40, 30, 50, 100, 30, 40, 35, 64, 0, 110, 0, 0, 0, 85, 0, 0, 1, 64, 0, 0},  /* ACID SQ: the same on a square */
+    {120, 30, 15, 127, 70, 60, 50, 60, 0, 50, 20, 100, 10, 40, 40, 50, 20, 35, 75, 40, 24, 2, 30, 0, 15, 10, 80, 20, 0, 1, 64, 0, 0},  /* FUZZ: saws a fifth apart, detuned, driven to the top */
 };
 
 /* the LFOs: RATE's free values (LFO_NFREE of them, 0.005 Hz .. 10 Hz), then its values on the grid, in MIDI clocks
@@ -916,7 +926,8 @@ static const char *const LEAD_PRESET_NAME[NLPRESET] = {
     "FURNACE", "THORN",
     "PULSE SINE", "PULSE SUB", "PULSE CUT", "GLITCH ECHO",
     "RAW SAW", "NOISE LEAD", "FM RAZOR", "MUTANT SIRN", "ACID BITE",
-    "FLARE VOX", "FLARE BRS", "MUTANT WSL", "MUTANT SAW"};
+    "FLARE VOX", "FLARE BRS", "MUTANT WSL", "MUTANT SAW",
+    "ACID", "ACID SQ", "FUZZ"};
 static const uint8_t LEAD_PRESET[NLPRESET][23] = {
     /* WAVE CUT RESO MODE DET BRTH DRV GLD FENV VIB OCT   A   D   S   R TIME  FB MIX SPACE F.A F.D F.S F.R */
     {   24,  58,  40,  0,  40,   0,  32, 30,  55,  0,  3, 15, 70, 90, 50,   3, 51, 40,  70,  15,  70,  90,  50},   /* MOSS */
@@ -954,19 +965,24 @@ static const uint8_t LEAD_PRESET[NLPRESET][23] = {
     {   16,  52,  22,  1,  58,   6,  38,  0,  46,  8,  3, 34, 86,105, 72,   6, 48, 32,  92,  48,  86,  95,  72},   /* BLAZE BRS: warm emotional poly French-touch brass */
     {  128,  78,   8,  0,   0,  28,  16, 68,   0, 52,  3, 38, 72,112, 68,   5, 74, 48, 102,  38,  72, 112,  68},   /* UTOPIA WSL: iconic eerie Utopia whistle/theremin */
     {    8,  56,  42,  0,  42,  12,  62, 34,  58, 18,  2, 10, 62, 92, 42,   4, 56, 36,  72,  10,  58,  72,  42},   /* UTOPIA SAW: dark tense cinematic mono saw */
+    /* SCINTILLA (PRESET 34 .. 36, after CUSTOM: a scene stored with CUSTOM, 33, keeps its name) */
+    {    0,  30, 112,  0,   0,   0, 100, 22,  96,  0,  3,  0, 50, 90, 20,   3, 40, 18,  20,   0,  30,   8,  16},   /* ACID: a saw, resonant, its filter a quick blip, a slide */
+    {   64,  34, 108,  0,   0,   0,  96, 22,  92,  0,  3,  0, 50, 90, 20,   3, 40, 18,  20,   0,  36,   8,  16},   /* ACID SQ: the same on a square */
+    {   24,  70,  40,  0,  60,   0, 127, 10,  40,  0,  3,  0, 60,110, 30,   4, 40, 20,  30,   0,  60,  90,  30},   /* FUZZ: two saws apart, driven to the top */
 };
 
+#define LP_ROW(i) ((i) < LP_CUSTOM ? (i) : (i) - 1u)   /* (SCINTILLA: PRESET's number to its row, CUSTOM skipped) */
 static void lead_preset(uint8_t *v, uint32_t i)   /* preset i into LEAD's settings (its MIXER level as it is); CUSTOM
                                                    * (LP_CUSTOM, or past it) its name alone, the settings as they are */
 {
     uint32_t k;
-    if (i >= NLPRESET) {
+    if (i == LP_CUSTOM || i > NLPRESET) {
         v[P_LD_PRESET] = (uint8_t)LP_CUSTOM;
         return;
     }
     v[P_LD_PRESET] = (uint8_t)i;
     for (k = 0; k < sizeof LEAD_PRESET_P / sizeof LEAD_PRESET_P[0]; k++)
-        v[LEAD_PRESET_P[k]] = LEAD_PRESET[i][k];
+        v[LEAD_PRESET_P[k]] = LEAD_PRESET[LP_ROW(i)][k];
 }
 /* a LEAD setting as a scene, a shard, the player's preset or Perform's state brings it (core.c lead_set, live.c, app.c
  * ldu_take): in its range as it is, past it its default, but PRESET's CUSTOM (a number no preset has now: the
@@ -1457,7 +1473,7 @@ static void value_text(int p, uint8_t x, char *b)
             int_text((int32_t)((float)x * (100.0f / 127.0f) + 0.5f), b);
         break;
     case F_LPRESET:
-        text_cat(b, x < NLPRESET ? LEAD_PRESET_NAME[x] : "CUSTOM");
+        text_cat(b, x != LP_CUSTOM && x <= NLPRESET ? LEAD_PRESET_NAME[LP_ROW(x)] : "CUSTOM");
         break;
     case F_LMODE:
         text_cat(b, x ? "POLY" : "MONO");
@@ -1593,12 +1609,12 @@ static void value_text(int p, uint8_t x, char *b)
         text_cat(b, "%");
         break;
     case F_IKKIT: {
-        static const char *const KITS[10] = {
+        static const char *const KITS[IK_NKIT] = {
             "GLITCH", "TR-808", "TR-909", "INDUST",
             "PULSE", "CR-78", "DUB", "8-BIT",
-            "MUTANT", "FLARE"
+            "MUTANT", "FLARE", "ACID", "FUZZ"
         };
-        text_cat(b, KITS[x % 10u]);
+        text_cat(b, KITS[x % IK_NKIT]);
         break;
     }
     case F_IKPAT:

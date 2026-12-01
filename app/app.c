@@ -3433,7 +3433,7 @@ static int nb_midi(uint32_t pkt)         /* 1: preso (una nota di batteria o un 
             if (st.v[P_IK_LVL] < 40u) param_set(P_IK_LVL, 100);
             param_set(P_IK_ON, 1);
         } else if (d2 == 2u) nb_dump();
-    } else if (d1 == 117u) param_set(P_IK_KIT, (int32_t)(d2 % 10u));
+    } else if (d1 == 117u) param_set(P_IK_KIT, (int32_t)(d2 % IK_NKIT));
     else if (d1 == 118u) param_set(P_IK_ON, d2 ? 1 : 0);
     return 1;
 }

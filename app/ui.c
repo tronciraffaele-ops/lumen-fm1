@@ -2278,7 +2278,7 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         badge_of(x + 7, y + 7, p, -1);
         if (p == (int)K_IK_VOICE) {
             text_t(x + BADGE_W, y - 1, &FONT_S, "VOICE", hot ? C_LAMP : C_MIST, 0);
-            cv_text(x, y + 16 - oy, &FONT_M, (ik->kit % 10u) == 4u ? PNAME[vi] : VNAME[vi], C_WHITE);
+            cv_text(x, y + 16 - oy, &FONT_M, (ik->kit % IK_NKIT) == 4u ? PNAME[vi] : VNAME[vi], C_WHITE);
             steps(x + 1, y + 43, w, IKEDA_NVOICES, vi);
         } else if (p == (int)K_IK_STEP) {
             char stp[4];
@@ -4473,7 +4473,7 @@ static void drum_mute_grid(void)
     static const char *const VNAME[12] = {"KICK", "SNARE", "L.TOM", "CLAP", "PERC1", "C.HAT", "O.HAT", "RIDE", "M.TOM", "H.TOM", "CRASH", "PERC2"};
     static const char *const PNAME[12] = {"SUB L", "SUB S", "CLICK", "CUT4K", "SIN1K", "SIN10", "TICK", "PING", "SUB 2", "SUB 3", "CUT14", "PULSE"};
     ikeda_engine_t *ik = noctis_ikeda();
-    int is_pulse = ((ik->kit % 10u) == 4u);
+    int is_pulse = ((ik->kit % IK_NKIT) == 4u);
     uint32_t i;
     text_c(120, 34, &FONT_XS, "WHT:MUTE  BLK:GRP1-8  REC+BLK:SAVE", C_MIST, 0);
     for (i = 0; i < 12u; i++) {
@@ -4642,7 +4642,7 @@ static void noctis_home(float t)
                   (i == 4 && !ik_ui.sel && st.lead);
         uint16_t acc = i == 0 ? C_RED : i == 1 ? C_WHITE : i == 2 ? C_ICE : i == 3 ? C_LAMP : C_LEAD_TRACK;
         static const char *const INAME[5] = {"DRUM", "DRONE", "AURA", "BASS", "LEAD"};
-        static const char *const KTAG[10] = {"GLT", "808", "909", "IND", "PLS", "C78", "DUB", "8BT", "MUT", "FLR"};
+        static const char *const KTAG[IK_NKIT] = {"GLT", "808", "909", "IND", "PLS", "C78", "DUB", "8BT", "MUT", "FLR", "ACD", "FUZ"};
         int p_lvl = i == 0 ? P_IK_LVL : i == 1 ? P_MX_DRONE : i == 2 ? P_MX_GLINT : i == 3 ? P_MX_BASS
 #if FRS_LEAD
                   : P_MX_LEAD;
@@ -4663,7 +4663,7 @@ static void noctis_home(float t)
             char dinfo[24];
             int32_t s;
             dinfo[0] = 0;
-            text_cat(dinfo, KTAG[ik->kit % 10u]);
+            text_cat(dinfo, KTAG[ik->kit % IK_NKIT]);
             text_cat(dinfo, " ");
             text_cat(dinfo, ik->on ? IKEDA_PATS[ik->pat_idx % IKEDA_NPATS].name : "OFF");
             label_s(bar_x, y, MR - 30 - bar_x, dinfo, ik->on ? C_WHITE : C_SLATE);   /* noctis-bt: kit e pattern a 16 px */
@@ -4781,7 +4781,7 @@ static int noctis_knob_banner(void)
         } else if (p == (int)K_IK_VOICE) {
             uint32_t vi = ik_ui.voice % IKEDA_NVOICES;
             nm = "DRUM VOICE";
-            text_cat(val, (ik->kit % 10u) == 4u ? PNAME[vi] : VNAME[vi]);
+            text_cat(val, (ik->kit % IK_NKIT) == 4u ? PNAME[vi] : VNAME[vi]);
             frac = (float)vi / 11.0f;
         } else if (p == (int)K_IK_STEP) {
             nm = "EDIT STEP";
@@ -4943,7 +4943,7 @@ static int kinfo(uint32_t p, kinfo_t *K)
         uint32_t vi = ik_ui.voice % IKEDA_NVOICES;
         K->hot = ik_ui.at && ik_ui.at_p == (prm_t)p && plat_ms() - ik_ui.at < TOUCH_MS;
         if (!ik) return 0;
-        if (p == K_IK_VOICE) { K->name = "VOICE"; kv_set(K, (ik->kit % 10u) == 4u ? PNAME[vi] : VNAME[vi]); K->n = IKEDA_NVOICES; K->at = vi; }
+        if (p == K_IK_VOICE) { K->name = "VOICE"; kv_set(K, (ik->kit % IK_NKIT) == 4u ? PNAME[vi] : VNAME[vi]); K->n = IKEDA_NVOICES; K->at = vi; }
         else if (p == K_IK_STEP) { K->name = "STEP"; kv_int(K->val, (int32_t)ik_ui.step + 1, 0); K->frac = (float)ik_ui.step / 31.0f; }
         else if (p == K_IK_HIT) {
             uint32_t hv = (uint32_t)((ik->rows[vi] >> (uint32_t)(ik_ui.step * 2u)) & 3u);
@@ -5392,7 +5392,7 @@ static void night_mute(void)
     for (i = 0; i < 12u; i++) {
         int32_t x = 8 + (int32_t)(i & 3u) * 57, y = 38 + (int32_t)(i >> 2) * 46;
         int muted = (ik->mute_mask >> i) & 1u, hit = !muted && ik->v[i].active, here = i == ik_ui.voice % IKEDA_NVOICES;
-        const char *nm = (ik->kit % 10u) == 4u ? PNAME[i] : VNAME[i];
+        const char *nm = (ik->kit % IK_NKIT) == 4u ? PNAME[i] : VNAME[i];
         uint16_t bg = hit ? NIGHT_K[3] : muted ? RGB(16, 13, 14) : RGB(23, 18, 20);
         cv_rect(x, y - oy, 53, 42, bg);
         cv_rect(x, y - oy, 53, 2, muted ? RGB(58, 46, 46) : NIGHT_K[1]);
@@ -5433,7 +5433,7 @@ static void night_bt(void)
 static void home_styled(void)
 {
     static const char *const INAME[5] = {"DRUM", "DRONE", "AURA", "BASS", "LEAD"};
-    static const char *const KTAG[10] = {"GLT", "808", "909", "IND", "PLS", "C78", "DUB", "8BT", "MUT", "FLR"};
+    static const char *const KTAG[IK_NKIT] = {"GLT", "808", "909", "IND", "PLS", "C78", "DUB", "8BT", "MUT", "FLR", "ACD", "FUZ"};
     const int carb = look.style == 2u;
     const uint16_t *KC = carb ? CARB_K : NIGHT_K;
     const uint16_t bg = carb ? RGB(14, 14, 15) : RGB(12, 10, 11), tile = carb ? RGB(26, 26, 28) : ST_TILE,
@@ -5470,7 +5470,7 @@ static void home_styled(void)
             int32_t sx;
             uint32_t s2, v;
             b[0] = 0;
-            text_cat(b, KTAG[ik->kit % 10u]);
+            text_cat(b, KTAG[ik->kit % IK_NKIT]);
             text_cat(b, " ");
             text_cat(b, ik->on ? IKEDA_PATS[ik->pat_idx % IKEDA_NPATS].name : "OFF");
             label_s(76, y + 1, 124, b, ik->on ? ST_TXT : RGB(120, 110, 104));

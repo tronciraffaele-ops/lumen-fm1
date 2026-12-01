@@ -157,7 +157,7 @@ void ikeda_trigger_voice(ikeda_engine_t *ik, uint8_t v_idx, uint8_t accent, uint
     if (v_idx >= IKEDA_NVOICES) return;
     vc = &ik->v[v_idx];
     {
-        int keep_ph = vc->active && (v_idx == 0u || ((ik->kit % 10u) == 4u && (v_idx == 8u || v_idx == 9u)));
+        int keep_ph = vc->active && (v_idx == 0u || ((ik->kit % IK_NKIT) == 4u && (v_idx == 8u || v_idx == 9u)));
         vc->active = 1;
         vc->accent = accent;
         vc->age = 0;
@@ -176,7 +176,7 @@ void ikeda_trigger_voice(ikeda_engine_t *ik, uint8_t v_idx, uint8_t accent, uint
 
     /* Extra 4 voices (8..11) shared across kits: 8=MID TOM / SUB2, 9=HIGH TOM / SUB3, 10=CRASH CYMBAL, 11=EXTRA PERC */
     if (v_idx >= 8u) {
-        if ((ik->kit % 10u) == 4u) {     /* PULSE extra voices: 2 tuned held subs + 14kHz cut + low ping */
+        if ((ik->kit % IK_NKIT) == 4u) {     /* PULSE extra voices: 2 tuned held subs + 14kHz cut + low ping */
             if (v_idx == 8u) { vc->inc = 55.0f / IK_SR; vc->dur = accent ? 60000u : 44000u; }
             else if (v_idx == 9u) { vc->inc = 65.4f / IK_SR; vc->dur = accent ? 54000u : 40000u; }
             else if (v_idx == 10u) { vc->inc = 14000.0f / IK_SR; vc->dur = 380u; }
@@ -187,7 +187,8 @@ void ikeda_trigger_voice(ikeda_engine_t *ik, uint8_t v_idx, uint8_t accent, uint
             else if (v_idx == 10u) { vc->inc = 0.0f; vc->dur = 28000u; vc->amp_dec = 0.99982f; }
             else { vc->inc = 780.0f / IK_SR; vc->dur = 4800u; vc->amp_dec = 0.99900f; }
         }
-    } else switch (ik->kit % 10u) {
+    } else switch (ik->kit % IK_NKIT == 10u ? 2u : ik->kit % IK_NKIT == 11u ? 3u : ik->kit % IK_NKIT) {   /* (ACID: 909's
+                                                                    * times, FUZZ: INDUST's) */
         case 0: /* GLITCH: pure fixed-pitch sub + mathematical clicks & test tones */
             switch (v_idx) {
                 case 0: vc->inc = 44.0f / IK_SR; vc->dur = 26000u; vc->amp_dec = 0.99985f; break;
@@ -461,6 +462,29 @@ static void ik_model(uint32_t kit, uint32_t v, ik_md *d)
         case 5: d->m = IM_NOISE; d->fl = IF_NOISE; d->a = 1.0f; d->f = 0.45f; d->q = 0.72f; d->g = 0.78f; return;
         case 6: d->m = IM_NOISE; d->fl = IF_NOISE | IF_METAL; d->a = 0.45f; d->b = 0.55f; d->f = 0.52f; d->q = 0.72f; d->g = 0.78f; return;
         default: d->m = IM_TWO; d->a = 0.72f; d->b = 0.28f; d->g = 0.75f; d->r = 2.003f; return;
+        }
+    case 10:                             /* SCINTILLA ACID: 909's times, harder: the kick clipped, a brighter snare and
+                                          * clap, noisier hats; the whole kit driven a little (ikeda_render) */
+        switch (v) {
+        case 0: d->k = 3.6f; d->clip = IC_POST; d->c = 2.0f; return;
+        case 1: d->m = IM_SN808; d->fl = IF_NOISE; d->f = 0.40f; d->q = 0.70f; d->g = 1.20f; return;
+        case 2: d->g = 0.92f; d->k = 0.75f; return;
+        case 3: d->m = IM_CLAP; d->fl = IF_NOISE; d->f = 0.22f; d->q = 0.50f; d->n1 = 380; d->g = 1.40f; return;
+        case 4: d->m = IM_TWO; d->a = 0.7f; d->b = 0.3f; d->r = 0.38f; return;
+        case 5: case 6: d->m = IM_NOISE; d->fl = IF_METAL | IF_NOISE; d->a = 0.30f; d->b = 0.70f; d->f = 0.62f; d->q = 0.60f; d->g = 0.90f; return;
+        default: d->m = IM_NOISE; d->fl = IF_METAL | IF_BP; d->b = 1.0f; d->f = 0.46f; d->q = 0.40f; d->g = 0.95f; return;
+        }
+    case 11:                             /* SCINTILLA FUZZ: INDUST's times, everything rough: the kick clipped hard, a
+                                          * dropping snare, a square zap, crushed noise, 1-bit hats, the kit driven hard */
+        switch (v) {
+        case 0: d->clip = IC_PRE; d->c = 4.0f; d->k = 3.8f; return;
+        case 1: d->m = IM_SN2; d->fl = IF_NOISE; d->a = 0.70f; d->b = 0.90f; d->f = 0.30f; d->q = 0.50f; d->k = 0.8f; return;
+        case 2: d->k = 16.0f; d->fl = IF_SQ; return;
+        case 3: d->m = IM_SH; d->g = 0.85f; return;
+        case 4: d->m = IM_FM; d->c = 1.60f; d->g = 0.80f; d->r = 1.41f; return;
+        case 5: d->m = IM_NBIT; d->n1 = 1u; return;
+        case 6: d->m = IM_BITS; d->n1 = 29; d->n2 = 2; d->g = 0.60f; return;
+        default: d->m = IM_FM; d->c = 1.20f; d->g = 0.80f; d->r = 3.17f; return;
         }
     default:                             /* 9: BLAZE */
         switch (v) {
@@ -750,14 +774,18 @@ static void ik_voice(ikeda_engine_t *ik, ikeda_voice_t *vc, const ik_md *d, cons
 }
 
 #define IK_CH 32u
+#define IK_ACID_DRV 1.8f                 /* SCINTILLA: the kits ACID and FUZZ driven into the bus's clip, their level */
+#define IK_FUZZ_DRV 4.0f                 /* evened with the others' (tools/scintilla/prove.sh livelli) */
+#define IK_ACID_G 0.67f
+#define IK_FUZZ_G 0.36f
 static float L[IK_CH], R[IK_CH], metal[IK_CH];   /* a chunk: the voices' sum and the metal bank (static: the
                                                      * audio stack stays small, as FRASIL's buffers) */
 
 void ikeda_render(ikeda_engine_t *ik, float *out_l, float *out_r, float *rev_l, float *rev_r, uint32_t nframes)
 {
     uint32_t v, k, c0;
-    float lvl, rsend;
-    uint32_t kit = ik->kit % 10u;
+    float lvl, rsend, drv;
+    uint32_t kit = ik->kit % IK_NKIT;
     if (ik->level <= 0.001f) return;
     {                                    /* noctis-bt: nessun colpo che suona: niente da calcolare (il banco metallico
                                           * avanza lo stesso, per restare in fase) */
@@ -772,7 +800,8 @@ void ikeda_render(ikeda_engine_t *ik, float *out_l, float *out_r, float *rev_l, 
             return;
         }
     }
-    lvl = ik->level * 0.38f;
+    lvl = ik->level * 0.38f * (kit == 10u ? IK_ACID_G : kit == 11u ? IK_FUZZ_G : 1.0f);
+    drv = kit == 10u ? IK_ACID_DRV : kit == 11u ? IK_FUZZ_DRV : 1.0f;   /* (the others: x 1, as before) */
     rsend = ik->rev_send;
 
     for (c0 = 0; c0 < nframes; c0 += IK_CH) {
@@ -823,7 +852,7 @@ void ikeda_render(ikeda_engine_t *ik, float *out_l, float *out_r, float *rev_l, 
                 vc->rat_timer = (uint16_t)(rt - (int32_t)n + 1);
         }
         for (i = 0; i < n; i++) {
-            float sL = ik_softclip(L[i]) * lvl, sR = ik_softclip(R[i]) * lvl;
+            float sL = ik_softclip(L[i] * drv) * lvl, sR = ik_softclip(R[i] * drv) * lvl;
             out_l[c0 + i] += sL;
             out_r[c0 + i] += sR;
             if (rev_l && rev_r && rsend > 0.001f) {
