@@ -4013,6 +4013,75 @@ static uint32_t pv_shown(int p)
     return PD[p].fmt == F_LTGT ? tgt_at(ng.v) : ng.v;
 }
 
+/* SCINTILLA: the presets and kits in families, as the knob walks them (their numbers, the scenes' and the shards', as
+ * ever: only the order they are met in changes). Each table: the numbers in order, each one's family (ORD_FAM) */
+static const char *const ORD_FAM[] = {"CUSTOM", "AMBIENT", "DRONE", "GLASS", "TEXTURE", "COMPUTER", "ACID", "MUTANT",
+                                      "HOUSE", "KEYS", "BELLS", "MALLETS", "MINIMAL", "LEAD", "WARM", "SOFT", "MACHINES",
+                                      "ACOUSTIC"};
+enum { OF_CUSTOM, OF_AMBIENT, OF_DRONE, OF_GLASS, OF_TEXTURE, OF_COMPUTER, OF_ACID, OF_MUTANT, OF_HOUSE, OF_KEYS,
+       OF_BELLS, OF_MALLETS, OF_MINIMAL, OF_LEAD, OF_WARM, OF_SOFT, OF_MACHINES, OF_ACOUSTIC };
+static const uint8_t ORD_DR[] = {0, 1, 5, 18, 25, 34, 24, 20, 13, 36, 29, 7, 9, 2, 4, 21, 30, 17, 11, 28, 32, 14, 12, 15, 6,
+                                 10, 54, 55, 56, 3, 31, 16, 22, 26, 8, 33, 35, 27, 23, 45, 42, 43, 19, 37, 38, 39, 40, 51,
+                                 52, 44, 53, 41, 46, 49, 50, 47, 48};
+static const uint8_t FAM_DR[] = {OF_CUSTOM, OF_AMBIENT, OF_AMBIENT, OF_AMBIENT, OF_AMBIENT, OF_AMBIENT, OF_AMBIENT,
+                                 OF_AMBIENT, OF_AMBIENT, OF_AMBIENT, OF_AMBIENT, OF_AMBIENT, OF_AMBIENT, OF_DRONE, OF_DRONE,
+                                 OF_DRONE, OF_DRONE, OF_DRONE, OF_DRONE, OF_DRONE, OF_DRONE, OF_DRONE, OF_DRONE, OF_DRONE,
+                                 OF_DRONE, OF_DRONE, OF_DRONE, OF_DRONE, OF_DRONE, OF_GLASS, OF_GLASS, OF_GLASS, OF_GLASS,
+                                 OF_GLASS, OF_TEXTURE, OF_TEXTURE, OF_TEXTURE, OF_TEXTURE, OF_TEXTURE, OF_TEXTURE,
+                                 OF_TEXTURE, OF_TEXTURE, OF_COMPUTER, OF_COMPUTER, OF_COMPUTER, OF_COMPUTER, OF_COMPUTER,
+                                 OF_ACID, OF_ACID, OF_ACID, OF_ACID, OF_ACID, OF_MUTANT, OF_MUTANT, OF_MUTANT, OF_HOUSE,
+                                 OF_HOUSE};
+static const uint8_t ORD_GL[] = {22, 32, 12, 7, 11, 0, 1, 3, 4, 6, 29, 39, 9, 42, 10, 41, 13, 5, 2, 33, 40, 14, 15, 8, 16,
+                                 17, 18, 19, 20, 21, 23, 24, 26, 25, 31, 27, 28, 30, 34, 35, 36, 37, 38};
+static const uint8_t FAM_GL[] = {OF_KEYS, OF_KEYS, OF_KEYS, OF_KEYS, OF_KEYS, OF_BELLS, OF_BELLS, OF_BELLS, OF_BELLS,
+                                 OF_BELLS, OF_BELLS, OF_BELLS, OF_MALLETS, OF_MALLETS, OF_MALLETS, OF_MALLETS, OF_MALLETS,
+                                 OF_MALLETS, OF_MALLETS, OF_MALLETS, OF_MINIMAL, OF_MINIMAL, OF_MINIMAL, OF_MINIMAL, OF_LEAD,
+                                 OF_LEAD, OF_LEAD, OF_LEAD, OF_LEAD, OF_LEAD, OF_COMPUTER, OF_COMPUTER, OF_COMPUTER,
+                                 OF_COMPUTER, OF_COMPUTER, OF_COMPUTER, OF_COMPUTER, OF_MUTANT, OF_MUTANT, OF_MUTANT,
+                                 OF_ACID, OF_ACID, OF_ACID};
+#if FRS_LEAD
+static const uint8_t ORD_LD[] = {0, 1, 2, 8, 9, 13, 6, 7, 4, 5, 3, 12, 11, 16, 15, 14, 10, 39, 37, 38, 40, 28, 34, 35, 36,
+                                 19, 18, 17, 24, 25, 20, 21, 22, 23, 26, 27, 31, 32, 29, 30, 33};
+static const uint8_t FAM_LD[] = {OF_WARM, OF_WARM, OF_WARM, OF_WARM, OF_WARM, OF_WARM, OF_WARM, OF_WARM, OF_SOFT, OF_SOFT,
+                                 OF_SOFT, OF_SOFT, OF_SOFT, OF_SOFT, OF_SOFT, OF_SOFT, OF_MINIMAL, OF_MINIMAL, OF_MINIMAL,
+                                 OF_MINIMAL, OF_MINIMAL, OF_ACID, OF_ACID, OF_ACID, OF_ACID, OF_ACID, OF_ACID, OF_ACID,
+                                 OF_ACID, OF_ACID, OF_COMPUTER, OF_COMPUTER, OF_COMPUTER, OF_COMPUTER, OF_COMPUTER,
+                                 OF_MUTANT, OF_MUTANT, OF_MUTANT, OF_HOUSE, OF_HOUSE, OF_CUSTOM};
+#endif
+static const uint8_t ORD_KIT[] = {1, 2, 5, 10, 11, 3, 0, 4, 7, 9, 6, 8, 12, 13};
+static const uint8_t FAM_KIT[] = {OF_MACHINES, OF_MACHINES, OF_MACHINES, OF_ACID, OF_ACID, OF_ACID, OF_COMPUTER,
+                                  OF_COMPUTER, OF_COMPUTER, OF_HOUSE, OF_HOUSE, OF_MUTANT, OF_ACOUSTIC, OF_ACOUSTIC};
+_Static_assert(sizeof ORD_DR == NDPRESET + 1u && sizeof FAM_DR == sizeof ORD_DR, "every drone preset in its family");
+_Static_assert(sizeof ORD_GL == NGPRESET && sizeof FAM_GL == sizeof ORD_GL, "every AURA preset in its family");
+#if FRS_LEAD
+_Static_assert(sizeof ORD_LD == NLPRESET + 1u && sizeof FAM_LD == sizeof ORD_LD, "every LEAD preset in its family");
+#endif
+_Static_assert(sizeof ORD_KIT == IK_NKIT && sizeof FAM_KIT == sizeof ORD_KIT, "every kit in its family");
+typedef struct { const uint8_t *ord, *fam; uint32_t n; } pord_t;
+static const pord_t *ord_of(uint32_t p)   /* setting p's order in families, 0: its own */
+{
+    static const pord_t DR = {ORD_DR, FAM_DR, sizeof ORD_DR}, GL = {ORD_GL, FAM_GL, sizeof ORD_GL},
+                        KT = {ORD_KIT, FAM_KIT, sizeof ORD_KIT};
+#if FRS_LEAD
+    static const pord_t LD = {ORD_LD, FAM_LD, sizeof ORD_LD};
+    if (p == P_LD_PRESET)
+        return &LD;
+#endif
+    return p == P_DR_PRESET ? &DR : p == P_GL_PRESET ? &GL : p == P_IK_KIT ? &KT : 0;
+}
+static uint32_t ord_pos(const pord_t *o, uint32_t v)   /* number v's place in the order */
+{
+    uint32_t i;
+    for (i = 0; i < o->n; i++)
+        if (o->ord[i] == v)
+            return i;
+    return 0;
+}
+static int32_t ord_step(const pord_t *o, uint32_t v, int32_t d)   /* d places on from v, at the ends it stays */
+{
+    int32_t i = (int32_t)ord_pos(o, v) + d;
+    return o->ord[i < 0 ? 0 : i >= (int32_t)o->n ? (int32_t)o->n - 1 : i];
+}
 static int list_track(uint32_t p) { return p == P_DR_PRESET ? 0 : p == P_GL_PRESET ? 1 : p == P_BS_MODEL ? 2 : -1; }
 #if FRS_LEAD                             /* LEAD's PRESET (card #144): the others' browser, its own, then the player's (admin
                                           * #628: OBJ_LEAD's, ldu_*) */
@@ -4804,6 +4873,8 @@ static void encoders(void)
             continue;
         {
             int32_t v = times_catch(p, st.v[p], (int32_t)st.v[p] + (PD[p].max > 16u ? accel(e, d) : d));
+            if (ord_of((uint32_t)p))     /* (SCINTILLA: presets and kits walked in their families' order) */
+                v = ord_step(ord_of((uint32_t)p), st.v[p], PD[p].max > 16u ? accel(e, d) : d);
             int lp = step_len_p(p), sp = len_step_p(p);
             if (!st.v[p] && d > 0 && p == P_SQ_NOTE)   /* (up from a REST: a note of the line, not the range's bottom) */
                 v = step_near(seq, st.v[P_SQ_STEP], st.v[P_SQ_LEN] + 1u);

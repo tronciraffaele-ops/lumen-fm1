@@ -6609,17 +6609,30 @@ static void tgt_roller(uint32_t p, uint32_t v, uint32_t n, uint16_t fc, int tg, 
     const uint16_t HC[] = TGT_HC;
     int32_t h = tg ? tgt_head_of(v) : -1, k;
     char t[24], at[16];
-    if (tg)
+    const pord_t *o = tg ? 0 : ord_of(p);    /* (SCINTILLA: presets and kits in families: their order, their family) */
+    uint32_t pos = o ? ord_pos(o, v) : v;
+    if (o) {
+        n = o->n;
+        text_c(120, 38, &FONT_S, ORD_FAM[o->fam[pos]], track_col(), 2);
+    } else if (tg)
         text_c(120, 38, &FONT_S, h >= 0 ? tgt_head((uint32_t)h) : "NO TARGET", h >= 0 ? HC[h] : C_FOG, 2);
     else                                 /* (a list's: its setting's name, MINE past the factory's) */
         text_c(120, 38, &FONT_S, v > PD[p].max ? "MINE" : PD[p].name, v > PD[p].max ? C_FOG : track_col(), 2);
     hline(ML + 20, MR - 20, 54, C_STEEL);
     for (k = -2; k <= 2; k++) {
-        int32_t i = (int32_t)v + k;
+        int32_t i = (int32_t)pos + k;
         uint16_t col;
         if (i < 0 || i >= (int32_t)n)
             continue;
-        list_name(p, (uint32_t)i, t);
+        {
+            int32_t fi = o ? (int32_t)o->fam[i] : -1;
+            if (o)
+                i = o->ord[i];
+            list_name(p, (uint32_t)i, t);
+            if (o && k && fi != (int32_t)o->fam[pos] &&   /* (another family's: its name at the side, where it fits) */
+                120 + text_tw(&FONT_B, t, 1) / 2 + 6 < MR - text_tw(&FONT_XS, ORD_FAM[fi], 1))
+                text_r(MR, Y[k + 2] + 3, &FONT_XS, ORD_FAM[fi], C_FOG, 1);
+        }
         col = tg ? tgt_col(tgt_at((uint32_t)i)) : (uint32_t)i > PD[p].max ? C_FOG : C_WHITE;
         if (!k) {                        /* the one chosen: large, framed */
             const felucca_font_t *f = text_w(&FONT_L, t) <= 212 ? &FONT_L : &FONT_M;
@@ -6638,10 +6651,10 @@ static void tgt_roller(uint32_t p, uint32_t v, uint32_t n, uint16_t fc, int tg, 
         }
     }
     at[0] = 0;
-    int_text((int32_t)v + (none ? 0 : 1), at);
+    int_text((int32_t)pos + (none ? 0 : 1), at);
     text_cat(at, " / ");
     int_text((int32_t)n - (none ? 1 : 0), at + strlen_(at));
-    text_c(120, 214, &FONT_XS, none && !v ? (tg ? "OFF" : "NONE") : at, C_FOG, 1);
+    text_c(120, 214, &FONT_XS, none && !pos ? (tg ? "OFF" : "NONE") : at, C_FOG, 1);
 }
 
 /* SCINTILLA: a choice by name turned (a preset, a kit, a pattern, a mode, a scale ..): the roller over the whole screen
