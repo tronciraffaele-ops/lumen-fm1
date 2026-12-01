@@ -116,6 +116,8 @@ enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PART
 #define K_LSN      (K_LS0 + 22u)         /* noctis-bt: DISPLAY K3, VIEW: PARAM (il parametro grande) o PAGE (la pagina e i suoi quattro) */
 #define K_EVO0     (K_LSN + 1u)          /* SCINTILLA: EVOLVE and CHAOS, K_EVO0 + 2 x track + 0 / 1 (0 AURA, 1 BASS, 2 LEAD;
                                           * the engine's evo_lv, kept with the scene: lseq.c) */
+#define K_ROLL     (K_EVO0 + 6u)         /* SCINTILLA: DISPLAY K4, ROLLER: ON, the choices by name on the roller as they
+                                          * turn; OFF, as NOCTIS (the LFOs' TARGET keeps it either way) */
 #define K_SQARPX   (K_LSN)               /* noctis-bt 3.9: AURA ARP II's K3, PER STEP: SEQ and ARP both on, the arpeggio's steps to
                                           * each of the sequence's, 1 .. 4 (the engine's sq_arpx, the scene's: lseq.c) */
 #if FRS_LEAD
@@ -171,7 +173,7 @@ static const page_t PAGES[NPAGES] = {
     [PG_SCCHAIN] = {"SCENE CHAIN", B_SEQ, T_ANY, {P_SC_CHAIN, P_SC_BARS, P_TEMPO, P_MORPH}},
     [PG_KEYLIGHTS] = {"KEY LIGHTS", B_GLO, T_ANY, {K_KEYLEDS, K_LED_SCL, K_LED_NOTE, K_LED_DRUM}},
     [PG_BT] = {"BLUETOOTH", B_GLO, T_ANY, {NPARAM, NPARAM, NPARAM, NPARAM}},   /* noctis-bt: K1 sceglie, SAVE collega */
-    [PG_DISP] = {"DISPLAY", B_GLO, T_ANY, {K_STYLE, K_ZOOM, K_VIEW, NPARAM}},
+    [PG_DISP] = {"DISPLAY", B_GLO, T_ANY, {K_STYLE, K_ZOOM, K_VIEW, K_ROLL}},
 #if FRS_LSEQ                             /* noctis-bt 3.7: the LEAD's SEQ, as MIDI's (MD_* knobs, the LEAD's own) */
     [PG_LSEQ] = {"LEAD SEQ", B_SEQ, 3, {K_SEQ, K_LS0 + 6u, K_LS0 + 2u, K_LS0 + 7u}},    /* SEQ LENGTH, RATE, GATE */
     [PG_LSEQ2] = {"LEAD SEQ II", B_SEQ, 3, {K_LS0 + 9u, K_LS0 + 10u, K_LS0 + 11u, K_LS0 + 12u}},   /* STEP, NOTE, LENGTH,

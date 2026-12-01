@@ -241,7 +241,7 @@ typedef struct {
 } settings_t;
 /* noctis-bt: lo stile delle pagine (0 CLASSICO, 1 NOTTURNO, 2 CARBONE) e lo ZOOM spento, salvati nei bit 5-7 del
  * byte ANIMATIONS delle impostazioni (le registrazioni vecchie hanno 0 o 1: stile classico, zoom acceso) */
-static struct { uint8_t style, zoom_off, page_view; uint32_t at, at_p; } look;
+static struct { uint8_t style, zoom_off, page_view, roll_off; uint32_t at, at_p; } look;   /* (roll_off: SCINTILLA) */
 static uint8_t recmode;                  /* noctis-bt 3.7: REC MODE, 0 OVERDUB, 1 FROM ZERO (OBJ_LSEQ's head: lseq.c ls_dev_*) */
 #define LOOK_NSTYLE 3u                    /* (CARBON: solo i colori, il disposizione classica) */
 
@@ -2190,7 +2190,7 @@ static int store_all(void)
         set.seq[i] = seq[i];
     set.metro_off = !st.metro;
     set.speaker_off = !st.v[P_SPEAKER];
-    set.anim = (uint8_t)(st.v[P_ANIM] | (look.style & 3u) << 5 | (look.zoom_off ? 0x80u : 0u) | (look.page_view ? 0x10u : 0u));
+    set.anim = (uint8_t)(st.v[P_ANIM] | (look.style & 3u) << 5 | (look.zoom_off ? 0x80u : 0u) | (look.page_view ? 0x10u : 0u) | (look.roll_off ? 0x02u : 0u));
     set.saver_off = saver_byte();
     set.head = HEAD_BYTE();
     set.a4 = (int8_t)((int32_t)a4.hz - 440);
@@ -2394,7 +2394,7 @@ static void prefs_save(void)
     }
     settings_keys();
     set.speaker_off = !st.v[P_SPEAKER];
-    set.anim = (uint8_t)(st.v[P_ANIM] | (look.style & 3u) << 5 | (look.zoom_off ? 0x80u : 0u) | (look.page_view ? 0x10u : 0u));
+    set.anim = (uint8_t)(st.v[P_ANIM] | (look.style & 3u) << 5 | (look.zoom_off ? 0x80u : 0u) | (look.page_view ? 0x10u : 0u) | (look.roll_off ? 0x02u : 0u));
     set.saver_off = saver_byte();
     set.head = HEAD_BYTE();
     set.a4 = (int8_t)((int32_t)a4.hz - 440);
@@ -3215,6 +3215,7 @@ static void state_load(void)
         look.style = (uint8_t)((set.anim >> 5 & 3u) % LOOK_NSTYLE);
         look.zoom_off = (uint8_t)(set.anim >> 7 & 1u);
         look.page_view = (uint8_t)(set.anim >> 4 & 1u);
+        look.roll_off = (uint8_t)(set.anim >> 1 & 1u);   /* (SCINTILLA: ROLLER, a bit ANIMATIONS leaves free) */
         saver_unbyte(set.saver_off);     /* SCREENSAVER, IDLE TIME (an earlier record, or one before it: ON, ten) */
         st.v[P_CLOCK] = set.clock == 1u;
         st.v[P_TRANSPORT] = (uint8_t)(set.head >> 5 & 1u);   /* (HEADER's byte, card #204: an earlier record's FOLLOW) */
@@ -4644,8 +4645,11 @@ static void encoders(void)
                     fm.prefs_due = 1;
                 continue;
             }
-            if (p == (int32_t)K_STYLE || p == (int32_t)K_ZOOM || p == (int32_t)K_VIEW) {   /* noctis-bt: DISPLAY */
-                if (p == (int32_t)K_STYLE)
+            if (p == (int32_t)K_STYLE || p == (int32_t)K_ZOOM || p == (int32_t)K_VIEW || p == (int32_t)K_ROLL) {   /* noctis-bt:
+                                          * DISPLAY (SCINTILLA: and ROLLER) */
+                if (p == (int32_t)K_ROLL)
+                    look.roll_off = d < 0;
+                else if (p == (int32_t)K_STYLE)
                     look.style = (uint8_t)clamp((int32_t)look.style + (d > 0 ? 1 : -1), 0, (int32_t)LOOK_NSTYLE - 1);
                 else if (p == (int32_t)K_VIEW)
                     look.page_view = d > 0;

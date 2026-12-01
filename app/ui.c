@@ -2324,6 +2324,14 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         steps(x + 1, y + 41, w, 2u, (uint32_t)on);
         return;
     }
+    if (p == (int)K_ROLL) {              /* SCINTILLA: DISPLAY's ROLLER */
+        hot = look.at && look.at_p == (uint32_t)p && plat_ms() - look.at < TOUCH_MS;
+        badge_of(x + 7, y + 7, p, -1);
+        label_s(x + BADGE_W, y - 1, w - BADGE_W + 4, "ROLLER", hot ? C_LAMP : C_MIST);
+        cv_text(x, y + 15 - oy, &FONT_M, look.roll_off ? "OFF" : "ON", C_FOG);
+        steps(x + 1, y + 41, w, 2u, !look.roll_off);
+        return;
+    }
     if (p == (int)K_STYLE || p == (int)K_ZOOM || p == (int)K_VIEW) {   /* noctis-bt: DISPLAY, STYLE, ZOOM, VIEW */
         static const char *const SN[LOOK_NSTYLE] = {"CLASSIC", "NIGHT", "CARBON"};
         const char *v = p == (int)K_STYLE ? SN[look.style % LOOK_NSTYLE] : p == (int)K_VIEW ? (look.page_view ? "PAGE" : "PARAM")
@@ -4993,6 +5001,11 @@ static int kinfo(uint32_t p, kinfo_t *K)
         K->n = 2; K->at = (uint32_t)on; K->hot = link_hot(p);
         return 1;
     }
+    if (p == K_ROLL) {                   /* SCINTILLA */
+        K->name = "ROLLER"; kv_set(K, look.roll_off ? "OFF" : "ON"); K->n = 2; K->at = !look.roll_off;
+        K->hot = look.at && look.at_p == p && plat_ms() - look.at < TOUCH_MS;
+        return 1;
+    }
     if (p == K_VIEW) {
         K->name = "VIEW"; kv_set(K, look.page_view ? "PAGE" : "PARAM"); K->n = 2; K->at = look.page_view;
         K->hot = look.at && look.at_p == p && plat_ms() - look.at < TOUCH_MS;
@@ -6673,7 +6686,7 @@ static int roll_param(uint32_t p)
 #endif
         ;
 }
-static int roll_on(void) { return touched_now() && roll_param(fm.touched); }
+static int roll_on(void) { return !look.roll_off && touched_now() && roll_param(fm.touched); }   /* (DISPLAY's ROLLER) */
 static uint32_t roll_sig = ~0u;
 static void roll_screen(void)
 {
