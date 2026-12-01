@@ -241,7 +241,8 @@ typedef struct {
 } settings_t;
 /* noctis-bt: lo stile delle pagine (0 CLASSICO, 1 NOTTURNO, 2 CARBONE) e lo ZOOM spento, salvati nei bit 5-7 del
  * byte ANIMATIONS delle impostazioni (le registrazioni vecchie hanno 0 o 1: stile classico, zoom acceso) */
-static struct { uint8_t style, zoom_off, page_view, roll_off; uint32_t at, at_p; } look;   /* (roll_off: SCINTILLA) */
+static struct { uint8_t style, zoom_off, page_view, roll_off; uint32_t at, at_p; } look = {.roll_off = 1};   /* (roll_off: SCINTILLA;
+                                          * OFF until DISPLAY turns it ON) */
 static uint8_t recmode;                  /* noctis-bt 3.7: REC MODE, 0 OVERDUB, 1 FROM ZERO (OBJ_LSEQ's head: lseq.c ls_dev_*) */
 #define LOOK_NSTYLE 3u                    /* (CARBON: solo i colori, il disposizione classica) */
 
@@ -2190,7 +2191,7 @@ static int store_all(void)
         set.seq[i] = seq[i];
     set.metro_off = !st.metro;
     set.speaker_off = !st.v[P_SPEAKER];
-    set.anim = (uint8_t)(st.v[P_ANIM] | (look.style & 3u) << 5 | (look.zoom_off ? 0x80u : 0u) | (look.page_view ? 0x10u : 0u) | (look.roll_off ? 0x02u : 0u));
+    set.anim = (uint8_t)(st.v[P_ANIM] | (look.style & 3u) << 5 | (look.zoom_off ? 0x80u : 0u) | (look.page_view ? 0x10u : 0u) | (look.roll_off ? 0u : 0x02u));
     set.saver_off = saver_byte();
     set.head = HEAD_BYTE();
     set.a4 = (int8_t)((int32_t)a4.hz - 440);
@@ -2394,7 +2395,7 @@ static void prefs_save(void)
     }
     settings_keys();
     set.speaker_off = !st.v[P_SPEAKER];
-    set.anim = (uint8_t)(st.v[P_ANIM] | (look.style & 3u) << 5 | (look.zoom_off ? 0x80u : 0u) | (look.page_view ? 0x10u : 0u) | (look.roll_off ? 0x02u : 0u));
+    set.anim = (uint8_t)(st.v[P_ANIM] | (look.style & 3u) << 5 | (look.zoom_off ? 0x80u : 0u) | (look.page_view ? 0x10u : 0u) | (look.roll_off ? 0u : 0x02u));
     set.saver_off = saver_byte();
     set.head = HEAD_BYTE();
     set.a4 = (int8_t)((int32_t)a4.hz - 440);
@@ -3215,7 +3216,8 @@ static void state_load(void)
         look.style = (uint8_t)((set.anim >> 5 & 3u) % LOOK_NSTYLE);
         look.zoom_off = (uint8_t)(set.anim >> 7 & 1u);
         look.page_view = (uint8_t)(set.anim >> 4 & 1u);
-        look.roll_off = (uint8_t)(set.anim >> 1 & 1u);   /* (SCINTILLA: ROLLER, a bit ANIMATIONS leaves free) */
+        look.roll_off = (uint8_t)!(set.anim >> 1 & 1u);   /* (SCINTILLA: ROLLER, a bit ANIMATIONS leaves free; LUMEN 1.0.1:
+                                          * the bit set is ON, so it starts OFF) */
         saver_unbyte(set.saver_off);     /* SCREENSAVER, IDLE TIME (an earlier record, or one before it: ON, ten) */
         st.v[P_CLOCK] = set.clock == 1u;
         st.v[P_TRANSPORT] = (uint8_t)(set.head >> 5 & 1u);   /* (HEADER's byte, card #204: an earlier record's FOLLOW) */
@@ -4902,9 +4904,11 @@ static void encoders(void)
         if (p >= P_KY_DR_HARM && p <= P_KY_BS_STACK && keys_turn(p, d))
             continue;
         {
-            int32_t v = times_catch(p, st.v[p], (int32_t)st.v[p] + (PD[p].max > 16u ? accel(e, d) : d));
-            if (ord_of((uint32_t)p))     /* (SCINTILLA: presets and kits walked in their families' order) */
-                v = ord_step(ord_of((uint32_t)p), st.v[p], PD[p].max > 16u ? accel(e, d) : d);
+            int32_t v = times_catch(p, st.v[p], (int32_t)st.v[p] + (PD[p].max > 16u && p != P_IK_PAT ? accel(e, d) : d));
+                                          /* (LUMEN 1.0.1: the drum patterns one a click too, as the roller shows them) */
+            if (ord_of((uint32_t)p))     /* (SCINTILLA: presets and kits walked in their families' order, one a click:
+                                          * LUMEN 1.0.1, the acceleration skipped names the roller showed) */
+                v = ord_step(ord_of((uint32_t)p), st.v[p], d);
             int lp = step_len_p(p), sp = len_step_p(p);
             if (!st.v[p] && d > 0 && p == P_SQ_NOTE)   /* (up from a REST: a note of the line, not the range's bottom) */
                 v = step_near(seq, st.v[P_SQ_STEP], st.v[P_SQ_LEN] + 1u);
