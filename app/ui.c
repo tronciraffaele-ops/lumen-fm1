@@ -6586,6 +6586,59 @@ static void tgt_boxes(uint32_t first)
     }
 }
 
+/* SCINTILLA: an LFO's TARGET as a roller, as the other pages show a value: the one chosen large in the middle, in its
+ * track's colour, framed; its section above (DRONE, CHOIR ..); two before and two after it smaller; its place under */
+static int32_t tgt_head_of(uint32_t i)   /* the section place i is in, -1: none (OFF) */
+{
+    uint32_t k;
+    int32_t h = -1;
+    for (k = 0; k < NG_TPAGES * NG_PER; k++) {
+        int32_t sl = TGT_SLOTS[k];
+        if (sl < TH_NONE)
+            h = -sl - 2;
+        else if (sl >= 0 && !i--)
+            return sl == 0 ? -1 : h;
+    }
+    return h;
+}
+static void tgt_roller(uint32_t n, uint16_t fc)
+{
+    static const int32_t Y[5] = {58, 82, 0, 162, 186};
+    const uint16_t HC[] = TGT_HC;
+    int32_t h = tgt_head_of(ng.v), k;
+    char t[24], at[16];
+    text_c(120, 38, &FONT_S, h >= 0 ? tgt_head((uint32_t)h) : "NO TARGET", h >= 0 ? HC[h] : C_FOG, 2);
+    hline(ML + 20, MR - 20, 54, C_STEEL);
+    for (k = -2; k <= 2; k++) {
+        int32_t i = (int32_t)ng.v + k;
+        uint16_t col;
+        if (i < 0 || i >= (int32_t)n)
+            continue;
+        list_name(ng.p, (uint32_t)i, t);
+        col = tgt_col(tgt_at((uint32_t)i));
+        if (!k) {                        /* the one chosen: large, framed */
+            const felucca_font_t *f = text_w(&FONT_L, t) <= 212 ? &FONT_L : &FONT_M;
+            cv_rect(ML + 4, 108 - oy, MR - ML - 7, 46, mix565(C_BG, fc, 6));
+            hline(ML + 4, MR - 4, 108, fc);
+            hline(ML + 4, MR - 4, 153, fc);
+            text_c(120, 115, f, t, col, 0);
+            continue;
+        }
+        {                                /* the others: smaller, dimmer the further they are; a section's first marked */
+            int32_t hk = tgt_head_of((uint32_t)i);
+            uint16_t c = mix565(C_BG, col, k == -1 || k == 1 ? 22 : 12);
+            text_c(120, Y[k + 2], &FONT_B, t, c, 1);
+            if (hk != h && hk >= 0)
+                text_r(MR, Y[k + 2] + 3, &FONT_XS, tgt_head((uint32_t)hk), mix565(C_BG, HC[hk], 20), 1);
+        }
+    }
+    at[0] = 0;
+    int_text((int32_t)ng.v, at);
+    text_cat(at, " / ");
+    int_text((int32_t)n - 1, at + strlen_(at));
+    text_c(120, 214, &FONT_XS, ng.v ? at : "OFF", C_FOG, 1);
+}
+
 static void grid_screen(void)
 {
     int tg = PD[ng.p].fmt == F_LTGT;     /* (an LFO's TARGET: its pages by section, TGT_SLOTS) */
@@ -6631,50 +6684,58 @@ static void grid_screen(void)
         }
         if (!b)
             batt_draw(band_col(), C_ONBAND);
-        if (tg) {
-            tgt_boxes(first);
-            for (i = 0, at_t = 0; i < first; i++)
-                at_t += TGT_SLOTS[i] >= 0;
-        }
-        for (i = 0; i < per && (tg || first + i < n); i++) {
-            int32_t cx = tg ? 8 + (int32_t)(i / NG_ROWS) * 114 : 8, cy = tg ? 37 + (int32_t)(i % NG_ROWS) * 19 : 37 + (int32_t)i * 24;
-            int32_t w = tg ? 110 : 224, on;
-            int32_t sl = tg ? TGT_SLOTS[first + i] : 0;
-            uint16_t col;
-            if (sl == TH_NONE)
-                continue;
-            if (sl < TH_NONE) {          /* a section's name, in its colour */
-                const uint16_t HC[] = TGT_HC;
-                text_t(cx + 6, cy + 2, &FONT_XS, tgt_head((uint32_t)(-sl - 2)), HC[-sl - 2], 2);
-                continue;
+        if (tg) {                        /* (SCINTILLA: the roller) */
+            tgt_roller(n, fc);
+            (void)first;
+            (void)at_t;
+            (void)pages;
+        } else {
+            if (tg) {
+                tgt_boxes(first);
+                for (i = 0, at_t = 0; i < first; i++)
+                    at_t += TGT_SLOTS[i] >= 0;
             }
-            on = tg ? at_t == ng.v : first + i == ng.v;
-            if (tg) {                    /* (inside its box) */
-                cx += 2;
-                w -= 4;
+            for (i = 0; i < per && (tg || first + i < n); i++) {
+                int32_t cx = tg ? 8 + (int32_t)(i / NG_ROWS) * 114 : 8, cy = tg ? 37 + (int32_t)(i % NG_ROWS) * 19 : 37 + (int32_t)i * 24;
+                int32_t w = tg ? 110 : 224, on;
+                int32_t sl = tg ? TGT_SLOTS[first + i] : 0;
+                uint16_t col;
+                if (sl == TH_NONE)
+                    continue;
+                if (sl < TH_NONE) {          /* a section's name, in its colour */
+                    const uint16_t HC[] = TGT_HC;
+                    text_t(cx + 6, cy + 2, &FONT_XS, tgt_head((uint32_t)(-sl - 2)), HC[-sl - 2], 2);
+                    continue;
+                }
+                on = tg ? at_t == ng.v : first + i == ng.v;
+                if (tg) {                    /* (inside its box) */
+                    cx += 2;
+                    w -= 4;
+                }
+    #if FRS_LEAD
+                if (lr && first + i > PD[p].max)
+                    ldu_name_of(lb, first + i - PD[p].max - 1u, t);
+                else
+    #endif
+                    list_name(p, tg ? at_t : first + i, t);
+                col = tg ? tgt_col((uint32_t)sl) : first + i > PD[p].max ? C_FOG : C_MIST;
+                at_t++;
+                if (on) {
+                    int32_t hh = tg ? 17 : 22;
+                    cv_rect(cx, cy - oy, w, hh, mix565(C_BG, fc, 7));
+                    hline(cx, cx + w - 1, cy, fc);
+                    hline(cx, cx + w - 1, cy + hh - 1, fc);
+                    cv_rect(cx, cy - oy, 1, hh, fc);
+                    cv_rect(cx + w - 1, cy - oy, 1, hh, fc);
+                }
+                fit_text(cx + (tg ? 4 : 8), cy + (tg ? 1 : 3), w - 14, t, on ? C_WHITE : col, tg ? 0 : 1, 0);
             }
-#if FRS_LEAD
-            if (lr && first + i > PD[p].max)
-                ldu_name_of(lb, first + i - PD[p].max - 1u, t);
-            else
-#endif
-                list_name(p, tg ? at_t : first + i, t);
-            col = tg ? tgt_col((uint32_t)sl) : first + i > PD[p].max ? C_FOG : C_MIST;
-            at_t++;
-            if (on) {
-                int32_t hh = tg ? 17 : 22;
-                cv_rect(cx, cy - oy, w, hh, mix565(C_BG, fc, 7));
-                hline(cx, cx + w - 1, cy, fc);
-                hline(cx, cx + w - 1, cy + hh - 1, fc);
-                cv_rect(cx, cy - oy, 1, hh, fc);
-                cv_rect(cx + w - 1, cy - oy, 1, hh, fc);
+            if (pages > 1u) {
+                x = 120 - (int32_t)pages * 9;
+                for (i = 0; i < pages; i++, x += 18)
+                    cv_rect(x, 234 - oy, 14, 2, i == page ? C_FOG : C_STEEL);
             }
-            fit_text(cx + (tg ? 4 : 8), cy + (tg ? 1 : 3), w - 14, t, on ? C_WHITE : col, tg ? 0 : 1, 0);
-        }
-        if (pages > 1u) {
-            x = 120 - (int32_t)pages * 9;
-            for (i = 0; i < pages; i++, x += 18)
-                cv_rect(x, 234 - oy, 14, 2, i == page ? C_FOG : C_STEEL);
+
         }
         cl_band(oy);
         cv_blit(0, (uint32_t)oy);
