@@ -6601,21 +6601,21 @@ static int32_t tgt_head_of(uint32_t i)   /* the section place i is in, -1: none 
     }
     return h;
 }
-static void tgt_roller(uint32_t n, uint16_t fc, int tg, int none)   /* (SCINTILLA: every list, its TARGETs' sections
-                                          * only for an LFO's; none: its first no choice, not counted) */
+static void tgt_roller(uint32_t p, uint32_t v, uint32_t n, uint16_t fc, int tg, int none)   /* (SCINTILLA: setting p
+                                          * at place v of its n; an LFO TARGET's sections when tg; none: its first no
+                                          * choice, not counted) */
 {
     static const int32_t Y[5] = {58, 82, 0, 162, 186};
     const uint16_t HC[] = TGT_HC;
-    int32_t h = tg ? tgt_head_of(ng.v) : -1, k;
-    uint32_t p = ng.p;
+    int32_t h = tg ? tgt_head_of(v) : -1, k;
     char t[24], at[16];
     if (tg)
         text_c(120, 38, &FONT_S, h >= 0 ? tgt_head((uint32_t)h) : "NO TARGET", h >= 0 ? HC[h] : C_FOG, 2);
     else                                 /* (a list's: its setting's name, MINE past the factory's) */
-        text_c(120, 38, &FONT_S, ng.v > PD[p].max ? "MINE" : PD[p].name, ng.v > PD[p].max ? C_FOG : track_col(), 2);
+        text_c(120, 38, &FONT_S, v > PD[p].max ? "MINE" : PD[p].name, v > PD[p].max ? C_FOG : track_col(), 2);
     hline(ML + 20, MR - 20, 54, C_STEEL);
     for (k = -2; k <= 2; k++) {
-        int32_t i = (int32_t)ng.v + k;
+        int32_t i = (int32_t)v + k;
         uint16_t col;
         if (i < 0 || i >= (int32_t)n)
             continue;
@@ -6638,10 +6638,51 @@ static void tgt_roller(uint32_t n, uint16_t fc, int tg, int none)   /* (SCINTILL
         }
     }
     at[0] = 0;
-    int_text((int32_t)ng.v + (none ? 0 : 1), at);
+    int_text((int32_t)v + (none ? 0 : 1), at);
     text_cat(at, " / ");
     int_text((int32_t)n - (none ? 1 : 0), at + strlen_(at));
-    text_c(120, 214, &FONT_XS, none && !ng.v ? (tg ? "OFF" : "NONE") : at, C_FOG, 1);
+    text_c(120, 214, &FONT_XS, none && !v ? (tg ? "OFF" : "NONE") : at, C_FOG, 1);
+}
+
+/* SCINTILLA: a choice by name turned (a preset, a kit, a pattern, a mode, a scale ..): the roller over the whole screen
+ * while it turns, the value taken at once (no SEL), the page back once the knob has rested (TOUCH_MS) */
+static int roll_param(uint32_t p)
+{
+    uint32_t f;
+    if (p >= NPARAM || PD[p].max < 3u)
+        return 0;
+    f = PD[p].fmt;
+    return f == F_DPRESET || f == F_GPRESET || f == F_BMODEL || f == F_IKKIT || f == F_IKPAT || f == F_ARPMODE ||
+           f == F_SCALE || f == F_CHORD || f == F_EQPRESET || f == F_LSHAPE || f == F_VOICING || f == F_ARPRATE ||
+           f == F_ROOT
+#if FRS_LEAD
+           || f == F_LPRESET
+#endif
+        ;
+}
+static int roll_on(void) { return touched_now() && roll_param(fm.touched); }
+static uint32_t roll_sig = ~0u;
+static void roll_screen(void)
+{
+    uint32_t p = fm.touched;
+    int none = p == P_DR_PRESET || p == P_EQ_PRESET;
+    int32_t b;
+    for (b = 0; b < 2; b++) {
+        band(b ? 144 : 0, b ? 96 : 144);
+        cv_rect(0, 0 - oy, 240, 32, band_col());
+        badge_on = band_col();
+        if (fm.touched_enc >= EN_K1 && fm.touched_enc < EN_K1 + 4u)
+            badge(ML + 6, 16, (char)('1' + fm.touched_enc - EN_K1), 1);
+        else
+            badge(ML + 6, 16, fm.touched_enc == EN_PRESET ? CN_BADGE_PRESETS : CN_BADGE_ALGO, 0);
+        badge_on = 0;
+        title_at(ML + BADGE_W, PD[p].name, 0);
+        if (!b)
+            batt_draw(band_col(), C_ONBAND);
+        tgt_roller(p, st.v[p], PD[p].max + 1u, track_col(), 0, none);
+        cl_band(oy);
+        cv_blit(0, (uint32_t)oy);
+    }
 }
 
 static void grid_screen(void)
@@ -6690,7 +6731,7 @@ static void grid_screen(void)
         if (!b)
             batt_draw(band_col(), C_ONBAND);
         if (1) {                         /* (SCINTILLA: the roller, every list's) */
-            tgt_roller(n, fc, tg, none);
+            tgt_roller(p, ng.v, n, fc, tg, none);
             (void)first;
             (void)at_t;
             (void)pages;
@@ -7216,6 +7257,14 @@ static void ui_frame(void)
         if (!nm.drawn || !ui.was_pop)
             name_screen();
         nm.drawn = 1;
+        ui.was_pop = 1;
+        return;
+    }
+    if (!ng.on && roll_on()) {           /* SCINTILLA: a choice by name turning: its roller, drawn as it changes */
+        uint32_t sig = (uint32_t)fm.touched | (uint32_t)st.v[fm.touched] << 16;
+        if (!ui.was_pop || sig != roll_sig)
+            roll_screen();
+        roll_sig = sig;
         ui.was_pop = 1;
         return;
     }
