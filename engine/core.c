@@ -408,10 +408,23 @@ static uint32_t evo_notes(const uint8_t *q, uint32_t len, uint8_t *at)   /* the 
             at[n++] = (uint8_t)i;
     return n;
 }
+static int evo_near(int n, uint32_t r)   /* a note near n: a step or two along the scale (no scale: a tone, a fourth..) */
+{
+    static const int8_t J[6] = {-5, -2, 2, 3, 5, 7};
+    if (st.v[P_SCALE])
+        return scale_shift(n, (r & 1u ? 1 : -1) * (int)(1u + (r >> 1 & 1u)), st.v);
+    n += J[(r >> 2) % 6u];
+    return n < 1 ? 1 : n > 126 ? 126 : n;
+}
 static int evo_seq(uint8_t *q, uint32_t len)   /* EVOLVE at the top: 1 a note moved */
 {
     uint8_t at[32];
     uint32_t n = evo_notes(q, len, at), r = evo_rand(), i, j;
+    if (n && (n < 2u || (r >> 20) % 3u == 0u)) {   /* (a line of one or two notes too: one moves to a note near it) */
+        i = at[(r >> 4) % n];
+        q[i] = (uint8_t)((uint32_t)evo_near(q[i] & 127, r >> 10) | (q[i] & SQ_ACC));
+        return 1;
+    }
     if (n < 2u)
         return 0;
     i = at[r % n];
@@ -4492,14 +4505,20 @@ static void arp_step(arp_t *a, uint32_t mode, uint32_t range, uint32_t chance, u
             t = 2;
 #endif
         if (t >= 0) {
-            if (a->idx == 0 && a->pn > 1u && evo_hit((uint32_t)t, 0u)) {
+            if (a->idx == 0 && a->pn && evo_hit((uint32_t)t, 0u)) {
                 uint32_t r = evo_rand(), x = r % a->pn, y = (r >> 8) % a->pn;
-                int8_t nt = a->play[x];
-                float pr = a->pprs[x];
-                a->play[x] = a->play[y];
-                a->pprs[x] = a->pprs[y];
-                a->play[y] = nt;
-                a->pprs[y] = pr;
+                if (a->pn > 1u && x != y && (r >> 16 & 3u) == 0u) {   /* two swap places */
+                    int8_t nt = a->play[x];
+                    float pr = a->pprs[x];
+                    a->play[x] = a->play[y];
+                    a->pprs[x] = a->pprs[y];
+                    a->play[y] = nt;
+                    a->pprs[y] = pr;
+                } else {                 /* one goes to a note near its own (one or two held: the LEAD's single note
+                                          * too), or back to its own: the figure wanders around what the keys hold */
+                    int own = x < a->n ? a->held[x] : a->play[x];
+                    a->play[x] = (int8_t)(a->play[x] != own && (r >> 18 & 1u) ? own : evo_near(own, r >> 20));
+                }
             }
             if (evo_lv[t][1] && evo_hit((uint32_t)t, 1u)) {
                 a->rest = 0;

@@ -90,7 +90,7 @@ static const char *md_notes_why(uint32_t i)
 {
 #if FRS_LEAD
     if (i == MD_LNOTES)
-        return md[MD_LNOTES] && !st.v[P_LD_MODE] ? "(POLY ONLY)" : 0;
+        return md[MD_LNOTES] && !st.v[P_LD_MODE] && !lead_arps() ? "(POLY OR ARP)" : 0;   /* (SCINTILLA: its ARP too) */
 #endif
     return i == MD_KNOTES && md[MD_KNOTES] && md[MD_TYPE] == SQT_SEQ ? "(NOT ON SEQ)" : 0;
 }
@@ -394,7 +394,8 @@ static void md_lead_notes(int note, int single, chord_t *c)
     t.harm = md[MD_LHARM];
     t.chord = md[MD_LNOTES];
     t.latch = t.stack = 0;
-    key_notes(1u, t, note, single || !st.v[P_LD_MODE], c, &root);
+    key_notes(1u, t, note, single || (!st.v[P_LD_MODE] && !lead_arps()), c, &root);   /* (SCINTILLA: on ARP, MONO too:
+                                          * the chord into its arpeggio) */
 }
 #endif
 /* a key down on MIDI, c its notes (md_key_notes): 1 its arpeggio's (each note into it,
