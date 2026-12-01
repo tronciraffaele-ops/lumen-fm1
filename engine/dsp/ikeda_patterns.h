@@ -6,7 +6,7 @@
 #define IKEDA_PAT_VOICES 8
 #define IKEDA_NVOICES 12
 #define IKEDA_MAXSTEPS 16
-#define IKEDA_NPATS 84
+#define IKEDA_NPATS 92
 
 typedef struct {
     const char *name;
@@ -109,4 +109,14 @@ static const ikeda_pat_t IKEDA_PATS[IKEDA_NPATS] = {
     {"Cumbia Rebaj",   82,  16, 6, 2, {0x42024202u, 0x00000000u, 0x10101010u, 0x00100010u, 0x00000000u, 0x52525252u, 0x00000000u, 0x00010001u}},
     {"Cumbia Digit",   104, 16, 9, 3, {0x02020202u, 0x00100010u, 0x40404040u, 0x10101010u, 0x04010401u, 0x52525252u, 0x00000000u, 0x00000000u}},
     {"Chicha Psych",   100, 16, 8, 3, {0x02020202u, 0x00100010u, 0x40404040u, 0x00000000u, 0x12121212u, 0x52525252u, 0x00000000u, 0x10101010u}},
+    /* SCINTILLA: 8 minimal / tribal patterns (84..91), for the kits LEGNI and TRIBALE above all: a steady pulse,
+     * cells of 3 and 2, 12/8 with its bell, 13 steps against the bar, an additive figure, hands, drums, 5 against 3 */
+    {"Pulsazione", 112, 16, 4, 2, {0x00100002u, 0x00000000u, 0x01041042u, 0x00000000u, 0x11121112u, 0x00000000u, 0x00004000u, 0x00000000u}},
+    {"Mod 3+3+2", 118, 16, 4, 2, {0x00010002u, 0x00001042u, 0x00000000u, 0x10420000u, 0x00000000u, 0x11111111u, 0x00000000u, 0x00000000u}},
+    {"Tribale 12/8", 104, 12, 5, 2, {0x00002002u, 0x00410410u, 0x00041042u, 0x00000000u, 0x00596596u, 0x00000000u, 0x00444512u, 0x00000000u}},
+    {"Tredici", 120, 13, 4, 2, {0x00000002u, 0x00444112u, 0x00000000u, 0x00000000u, 0x01555555u, 0x00000000u, 0x00001000u, 0x00000000u}},
+    {"Additivo", 116, 16, 4, 2, {0x00010002u, 0x00000000u, 0x01585862u, 0x00000000u, 0x00000000u, 0x11111111u, 0x40000000u, 0x00000000u}},
+    {"Mani", 126, 16, 3, 2, {0x00000002u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x04184516u}},
+    {"Tamburi", 108, 16, 6, 3, {0x00420042u, 0x04000200u, 0x01100010u, 0x10001000u, 0x65656565u, 0x00000000u, 0x01104102u, 0x00000000u}},
+    {"5 contro 3", 110, 15, 4, 2, {0x00000002u, 0x00100402u, 0x01041041u, 0x00000000u, 0x15555555u, 0x00000000u, 0x00000000u, 0x00000000u}},
 };

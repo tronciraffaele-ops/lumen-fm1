@@ -297,6 +297,32 @@ void ikeda_trigger_voice(ikeda_engine_t *ik, uint8_t v_idx, uint8_t accent, uint
                 default: vc->inc = 2349.0f / IK_SR; vc->dur = 14000u; vc->amp_dec = 0.99968f; break;
             }
             break;
+        case 12: /* SCINTILLA LEGNI: woods and bells for minimal patterns: a soft kick, claves, two wood blocks, a marimba
+                  * bar, a shaker, a small bell, hands */
+            switch (v_idx) {
+                case 0: vc->inc = 55.0f / IK_SR; vc->dur = 9000u; vc->amp_dec = 0.99955f; vc->p_dec = 0.9950f; break;
+                case 1: vc->inc = 2500.0f / IK_SR; vc->dur = 1800u; vc->amp_dec = 0.9972f; break;
+                case 2: vc->inc = 1100.0f / IK_SR; vc->dur = 2200u; vc->amp_dec = 0.9966f; break;
+                case 3: vc->inc = 700.0f / IK_SR; vc->dur = 2600u; vc->amp_dec = 0.9970f; break;
+                case 4: vc->inc = 523.25f / IK_SR; vc->dur = 9000u; vc->amp_dec = 0.99915f; break;
+                case 5: vc->inc = 0.0f; vc->dur = 1400u; vc->amp_dec = 0.9965f; break;
+                case 6: vc->inc = 1568.0f / IK_SR; vc->dur = 16000u; vc->amp_dec = 0.99962f; break;
+                default: vc->inc = 0.0f; vc->dur = 9000u; vc->amp_dec = 0.99930f; break;
+            }
+            break;
+        case 13: /* SCINTILLA TRIBALE: a big drum, djembe slap and tone, a low tom, a shaker, a talking drum, an agogo bell,
+                  * a stick */
+            switch (v_idx) {
+                case 0: vc->inc = 50.0f / IK_SR; vc->dur = 26000u; vc->amp_dec = 0.99975f; vc->p_dec = 0.9960f; break;
+                case 1: vc->inc = 380.0f / IK_SR; vc->dur = 5000u; vc->amp_dec = 0.99900f; vc->p_dec = 0.9950f; break;
+                case 2: vc->inc = 220.0f / IK_SR; vc->dur = 7000u; vc->amp_dec = 0.99935f; vc->p_dec = 0.9960f; break;
+                case 3: vc->inc = 110.0f / IK_SR; vc->dur = 11000u; vc->amp_dec = 0.99950f; vc->p_dec = 0.9965f; break;
+                case 4: vc->inc = 0.0f; vc->dur = 1400u; vc->amp_dec = 0.9965f; break;
+                case 5: vc->inc = 160.0f / IK_SR; vc->dur = 9000u; vc->amp_dec = 0.99940f; vc->p_dec = 0.9975f; break;
+                case 6: vc->inc = 900.0f / IK_SR; vc->dur = 6000u; vc->amp_dec = 0.99920f; break;
+                default: vc->inc = 0.0f; vc->dur = 400u; vc->amp_dec = 0.9900f; break;
+            }
+            break;
         default: /* 9: BLAZE — warm French deep house / club kit (velvety 909/analog kick, soulful snare, house rim, lush clap, conga, silky hats) */
             switch (v_idx) {
                 case 0: vc->inc = 52.0f / IK_SR; vc->dur = 19000u; vc->amp_dec = 0.99974f; vc->p_dec = 0.9940f; break;
@@ -485,6 +511,27 @@ static void ik_model(uint32_t kit, uint32_t v, ik_md *d)
         case 5: d->m = IM_NBIT; d->n1 = 1u; return;
         case 6: d->m = IM_BITS; d->n1 = 29; d->n2 = 2; d->g = 0.60f; return;
         default: d->m = IM_FM; d->c = 1.20f; d->g = 0.80f; d->r = 3.17f; return;
+        }
+    case 12:                             /* SCINTILLA LEGNI */
+        switch (v) {
+        case 0: d->k = 1.2f; d->g = 0.95f; return;                        /* soft kick: a sine, a little sweep */
+        case 1: d->g = 0.70f; return;                                     /* claves: a pure high sine, short */
+        case 2: case 3: d->m = IM_FM; d->c = 0.55f; d->g = 0.80f; d->r = 2.3f; return;   /* wood blocks */
+        case 4: d->m = IM_TWO; d->a = 0.8f; d->b = 0.2f; d->g = 0.85f; d->r = 4.0f; return;   /* marimba */
+        case 5: d->m = IM_NOISE; d->fl = IF_NOISE; d->a = 1.0f; d->f = 0.62f; d->q = 0.70f; d->g = 0.55f; return;   /* shaker */
+        case 6: d->m = IM_FM; d->c = 0.90f; d->g = 0.50f; d->r = 3.5f; return;   /* bell */
+        default: d->m = IM_CLAP; d->fl = IF_NOISE; d->f = 0.20f; d->q = 0.55f; d->n1 = 420; d->g = 1.20f; return;   /* hands */
+        }
+    case 13:                             /* SCINTILLA TRIBALE */
+        switch (v) {
+        case 0: d->clip = IC_PRE; d->c = 1.6f; d->k = 1.6f; return;       /* big drum */
+        case 1: d->m = IM_SN2; d->fl = IF_NOISE; d->a = 0.6f; d->b = 0.8f; d->f = 0.35f; d->q = 0.45f; d->k = 0.6f; return;   /* slap */
+        case 2: d->k = 0.5f; d->g = 0.90f; return;                        /* djembe tone */
+        case 3: d->k = 0.7f; d->g = 0.95f; return;                        /* low tom */
+        case 4: d->m = IM_NOISE; d->fl = IF_NOISE; d->a = 1.0f; d->f = 0.62f; d->q = 0.70f; d->g = 0.55f; return;   /* shaker */
+        case 5: d->k = 1.0f; d->g = 0.90f; return;                        /* talking drum */
+        case 6: d->m = IM_TWO; d->a = 0.6f; d->b = 0.4f; d->g = 0.75f; d->r = 1.5f; return;   /* agogo */
+        default: d->m = IM_CLICK; d->n1 = 5; d->n2 = 14; d->a = 0.9f; d->b = -0.5f; return;   /* stick */
         }
     default:                             /* 9: BLAZE */
         switch (v) {

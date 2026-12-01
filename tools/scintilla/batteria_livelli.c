@@ -23,7 +23,7 @@ int main(int argc, char **argv)
     static ikeda_engine_t ik;
     const char *dir = argc > 2 ? argv[2] : 0;
     static const char *NOME[IK_NKIT] = {"glitch", "808", "909", "indust", "pulse", "cr78", "dub", "8bit", "mutant",
-                                        "flare", "acid", "fuzz"};
+                                        "flare", "acid", "fuzz", "legni", "tribale"};
     for (int i = 0; i <= 2048; i++) br_sintab[i] = fm_sinf(6.2831853f * (float)i / 2048.0f);
     for (unsigned kit = 0; kit < IK_NKIT; kit++) {
         unsigned n = 32u * STEP, s;

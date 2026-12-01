@@ -4660,7 +4660,7 @@ static void noctis_home(float t)
                   (i == 4 && !ik_ui.sel && st.lead);
         uint16_t acc = i == 0 ? C_RED : i == 1 ? C_WHITE : i == 2 ? C_ICE : i == 3 ? C_LAMP : C_LEAD_TRACK;
         static const char *const INAME[5] = {"DRUM", "DRONE", "AURA", "BASS", "LEAD"};
-        static const char *const KTAG[IK_NKIT] = {"GLT", "808", "909", "IND", "PLS", "C78", "DUB", "8BT", "MUT", "FLR", "ACD", "FUZ"};
+        static const char *const KTAG[IK_NKIT] = {"GLT", "808", "909", "IND", "PLS", "C78", "DUB", "8BT", "MUT", "FLR", "ACD", "FUZ", "LGN", "TRB"};
         int p_lvl = i == 0 ? P_IK_LVL : i == 1 ? P_MX_DRONE : i == 2 ? P_MX_GLINT : i == 3 ? P_MX_BASS
 #if FRS_LEAD
                   : P_MX_LEAD;
@@ -5458,7 +5458,7 @@ static void night_bt(void)
 static void home_styled(void)
 {
     static const char *const INAME[5] = {"DRUM", "DRONE", "AURA", "BASS", "LEAD"};
-    static const char *const KTAG[IK_NKIT] = {"GLT", "808", "909", "IND", "PLS", "C78", "DUB", "8BT", "MUT", "FLR", "ACD", "FUZ"};
+    static const char *const KTAG[IK_NKIT] = {"GLT", "808", "909", "IND", "PLS", "C78", "DUB", "8BT", "MUT", "FLR", "ACD", "FUZ", "LGN", "TRB"};
     const int carb = look.style == 2u;
     const uint16_t *KC = carb ? CARB_K : NIGHT_K;
     const uint16_t bg = carb ? RGB(14, 14, 15) : RGB(12, 10, 11), tile = carb ? RGB(26, 26, 28) : ST_TILE,
@@ -6601,21 +6601,26 @@ static int32_t tgt_head_of(uint32_t i)   /* the section place i is in, -1: none 
     }
     return h;
 }
-static void tgt_roller(uint32_t n, uint16_t fc)
+static void tgt_roller(uint32_t n, uint16_t fc, int tg, int none)   /* (SCINTILLA: every list, its TARGETs' sections
+                                          * only for an LFO's; none: its first no choice, not counted) */
 {
     static const int32_t Y[5] = {58, 82, 0, 162, 186};
     const uint16_t HC[] = TGT_HC;
-    int32_t h = tgt_head_of(ng.v), k;
+    int32_t h = tg ? tgt_head_of(ng.v) : -1, k;
+    uint32_t p = ng.p;
     char t[24], at[16];
-    text_c(120, 38, &FONT_S, h >= 0 ? tgt_head((uint32_t)h) : "NO TARGET", h >= 0 ? HC[h] : C_FOG, 2);
+    if (tg)
+        text_c(120, 38, &FONT_S, h >= 0 ? tgt_head((uint32_t)h) : "NO TARGET", h >= 0 ? HC[h] : C_FOG, 2);
+    else                                 /* (a list's: its setting's name, MINE past the factory's) */
+        text_c(120, 38, &FONT_S, ng.v > PD[p].max ? "MINE" : PD[p].name, ng.v > PD[p].max ? C_FOG : track_col(), 2);
     hline(ML + 20, MR - 20, 54, C_STEEL);
     for (k = -2; k <= 2; k++) {
         int32_t i = (int32_t)ng.v + k;
         uint16_t col;
         if (i < 0 || i >= (int32_t)n)
             continue;
-        list_name(ng.p, (uint32_t)i, t);
-        col = tgt_col(tgt_at((uint32_t)i));
+        list_name(p, (uint32_t)i, t);
+        col = tg ? tgt_col(tgt_at((uint32_t)i)) : (uint32_t)i > PD[p].max ? C_FOG : C_WHITE;
         if (!k) {                        /* the one chosen: large, framed */
             const felucca_font_t *f = text_w(&FONT_L, t) <= 212 ? &FONT_L : &FONT_M;
             cv_rect(ML + 4, 108 - oy, MR - ML - 7, 46, mix565(C_BG, fc, 6));
@@ -6625,18 +6630,18 @@ static void tgt_roller(uint32_t n, uint16_t fc)
             continue;
         }
         {                                /* the others: smaller, dimmer the further they are; a section's first marked */
-            int32_t hk = tgt_head_of((uint32_t)i);
+            int32_t hk = tg ? tgt_head_of((uint32_t)i) : -1;
             uint16_t c = mix565(C_BG, col, k == -1 || k == 1 ? 22 : 12);
             text_c(120, Y[k + 2], &FONT_B, t, c, 1);
-            if (hk != h && hk >= 0)
+            if (tg && hk != h && hk >= 0)
                 text_r(MR, Y[k + 2] + 3, &FONT_XS, tgt_head((uint32_t)hk), mix565(C_BG, HC[hk], 20), 1);
         }
     }
     at[0] = 0;
-    int_text((int32_t)ng.v, at);
+    int_text((int32_t)ng.v + (none ? 0 : 1), at);
     text_cat(at, " / ");
-    int_text((int32_t)n - 1, at + strlen_(at));
-    text_c(120, 214, &FONT_XS, ng.v ? at : "OFF", C_FOG, 1);
+    int_text((int32_t)n - (none ? 1 : 0), at + strlen_(at));
+    text_c(120, 214, &FONT_XS, none && !ng.v ? (tg ? "OFF" : "NONE") : at, C_FOG, 1);
 }
 
 static void grid_screen(void)
@@ -6684,8 +6689,8 @@ static void grid_screen(void)
         }
         if (!b)
             batt_draw(band_col(), C_ONBAND);
-        if (tg) {                        /* (SCINTILLA: the roller) */
-            tgt_roller(n, fc);
+        if (1) {                         /* (SCINTILLA: the roller, every list's) */
+            tgt_roller(n, fc, tg, none);
             (void)first;
             (void)at_t;
             (void)pages;

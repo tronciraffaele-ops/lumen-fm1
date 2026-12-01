@@ -32,11 +32,11 @@ typedef struct {
                                           * and DEPTH last, card #199) */
 #define LFO_T_XM 84u                     /* (LFO 1's RATE, the first of the LFOs' six: LFO_TGT) */
 #define NDRONE 33u                       /* the settings a drone preset sets (DRONE_P, below) */
-#define NDPRESET 55u                     /* (SCINTILLA: ACID, ACID SQ, FUZZ after noctis's 50) */
-#define NGPRESET 42u                     /* (SCINTILLA: ACID, ACID SQ, FUZZ after noctis's 36) */
+#define NDPRESET 56u                     /* (SCINTILLA: ACID, ACID SQ, FUZZ after noctis's 50) */
+#define NGPRESET 43u                     /* (SCINTILLA: ACID, ACID SQ, FUZZ after noctis's 36) */
 #define NPULSE 7u                        /* PULSE's choices: OFF, then its divisions (PULSE_TICKS, below) */
 #if FRS_LEAD
-#define NLPRESET 39u                     /* LEAD's presets (LEAD_PRESET, below) + NOCTIS Ikeda, Raw, Utopia & Blaze presets
+#define NLPRESET 40u                     /* LEAD's presets (LEAD_PRESET, below) + NOCTIS Ikeda, Raw, Utopia & Blaze presets
                                           * + SCINTILLA's ACID, ACID SQ, FUZZ (after CUSTOM: see LP_ROW) */
 #define LP_MOSS 0u                       /* MOSS, the first LEAD's sound, LEAD's at every start */
 #define LP_CUSTOM 33u                    /* CUSTOM, PRESET's choice after noctis's (SCINTILLA's after it) (admin #873, #875): no preset's sound, the
@@ -336,7 +336,7 @@ static const pdesc_t PD[NPARAM] = {
     /* NOCTIS: 32-step Multi-Kit Procedural Drum Engine & Scene Chain (Song Mode) */
     [P_IK_ON] = {"DRUM", 1, 0, F_ONOFF},
     [P_IK_KIT] = {"KIT", IK_NKIT - 1u, 0, F_IKKIT},   /* (SCINTILLA: ACID, FUZZ after the ten) */
-    [P_IK_PAT] = {"PATTERN", 84, 0, F_IKPAT},
+    [P_IK_PAT] = {"PATTERN", IKEDA_NPATS, 0, F_IKPAT},   /* (the last: GEN RANDOM) */
     [P_IK_LVL] = {"LEVEL", 127, 72, F_PCT},
     [P_IK_REV] = {"REVERB", 127, 26, F_PCT},
     [P_IK_PROB] = {"PROB", 100, 92, F_INT},
@@ -595,7 +595,7 @@ static const char *const GLINT_NAME[NGPRESET] = {"ICE", "BELL", "BLIP", "GLASS",
                                                  "CLANG FM", "SHARD GRIT", "RUST BELL", "MUTANT MLT", "CIRCUIT BND",
                                                  "FLARE KEYS", "FLARE PLK", "MUTANT BMB", "MUTANT GLS",
                                                  "ACID", "ACID SQ", "FUZZ", "MIN BELL", "ORGAN PING",
-                                                 "MIN MARIMBA"};
+                                                 "MIN MARIMBA", "KALIMBA LOOP"};
 static const uint8_t GLINT_PRESET[NGPRESET][10] = {
     /* RATIO BRIGHT DECAY LEVEL OCTAVE SPACE RELEASE ATTACK PING SUSTAIN (RELEASE as DECAY let each go before it:
      * glint_release_of) */
@@ -646,6 +646,7 @@ static const uint8_t GLINT_PRESET[NGPRESET][10] = {
     {3, 55, 35, 92, 2, 60, 40, 0, 80, 0},       /* MIN BELL: a small hollow bell, high */
     {3, 50, 70, 88, 1, 50, 60, 0, 30, 90},      /* ORGAN PING: a square organ, held, a click at the start */
     {7, 55, 30, 95, 1, 55, 50, 0, 120, 0},      /* MIN MARIMBA: a bar, short and woody */
+    {1, 40, 45, 95, 2, 65, 55, 0, 120, 0},      /* KALIMBA LOOP: a high woody pluck for repeated cells */
 };
 /* the drone's presets (PRESETS turns them): each sets the NDRONE settings in DRONE_P, the three layers (their
  * levels, their pages and their second pages, CHOIR III's SOFT) and the drone's own (DRONE TONE but FULLNESS,
@@ -656,7 +657,7 @@ static const uint8_t DRONE_P[NDRONE] = {P_CHOEUR, P_PARTIELS, P_SOUFFLE, P_CHALE
                                         P_MOUVEMENT, P_VITESSE, P_MAREE, P_PERIODE, P_TIMBRE, P_ESPACE, P_CH_SHAPE,
                                         P_CH_INTERVAL, P_CH_RESO, P_CH_TYPE, P_PA_EVOLVE, P_PA_BEAT, P_PA_FORMANT,
                                         P_PA_PEAK, P_BR_GRAIN, P_BR_PITCH, P_BR_TONE, P_BR_AIR, P_CH_SOFT};
-static const char *const DRONE_NAME[NDPRESET + 1u] = {"CUSTOM", "MIST", "CATHEDRAL", "GLACIER", "ABYSS", "AURORA", "EMBER", "TIDE", "DUST", "WIND", "ORGAN", "HOLLOW", "VOWEL", "SHIMMER", "CHANTER", "ENSEMBLE", "BELLS", "NOCTURNE", "HAZE", "PULSE", "RIME", "DEEP", "SPECTRAL", "RUST", "STILL", "VELVET", "CHROME", "SWARM", "FOGHORN", "SOLAR", "CAVE", "GLASS HARP", "MONK", "STATIC", "LULLABY", "STORM", "PRISM", "PULSE SINE", "PULSE SUB", "PULSE PHASE", "GLITCH DATA", "RAW SAW", "NOISE WALL", "IRON CLANG", "ACID STATIC", "RUST CHOIR", "MUTANT HUM", "FLARE PAD", "FLARE VOX", "MUTANT LAB", "RUNAWAY PAD", "ACID", "ACID SQ", "FUZZ", "BORDONE", "BORDONE 5"};
+static const char *const DRONE_NAME[NDPRESET + 1u] = {"CUSTOM", "MIST", "CATHEDRAL", "GLACIER", "ABYSS", "AURORA", "EMBER", "TIDE", "DUST", "WIND", "ORGAN", "HOLLOW", "VOWEL", "SHIMMER", "CHANTER", "ENSEMBLE", "BELLS", "NOCTURNE", "HAZE", "PULSE", "RIME", "DEEP", "SPECTRAL", "RUST", "STILL", "VELVET", "CHROME", "SWARM", "FOGHORN", "SOLAR", "CAVE", "GLASS HARP", "MONK", "STATIC", "LULLABY", "STORM", "PRISM", "PULSE SINE", "PULSE SUB", "PULSE PHASE", "GLITCH DATA", "RAW SAW", "NOISE WALL", "IRON CLANG", "ACID STATIC", "RUST CHOIR", "MUTANT HUM", "FLARE PAD", "FLARE VOX", "MUTANT LAB", "RUNAWAY PAD", "ACID", "ACID SQ", "FUZZ", "BORDONE", "BORDONE 5", "BORDONE 8"};
 static const uint8_t DRONE_PRESET[NDPRESET][NDRONE] = {
     /* CHO PAR SOU WAR DET FIL TIL ODD STR BRES COL SPR ATT REL MOT RAT TID PER TIM SPA SHP INT CRES TYP EVO BEAT
      * FORM PEAK GRN PIT TONE AIR SOFT (SOFT 0 in each: as they were made, before it) */
@@ -717,6 +718,7 @@ static const uint8_t DRONE_PRESET[NDPRESET][NDRONE] = {
     /* SCINTILLA, minimal music: an organ's drone under the arpeggios (square choir, the odd harmonics, still) */
     {127, 85, 0, 55, 20, 55, 50, 100, 0, 50, 0, 90, 60, 70, 20, 30, 10, 30, 60, 60, 64, 0, 10, 0, 0, 0, 85, 0, 0, 1, 64, 0, 40},  /* BORDONE: an organ's drone */
     {127, 85, 0, 55, 20, 55, 50, 100, 0, 50, 0, 90, 60, 70, 20, 30, 10, 30, 60, 60, 64, 2, 10, 0, 0, 0, 85, 0, 0, 1, 64, 0, 40},  /* BORDONE 5: the same with its fifth */
+    {127, 85, 0, 55, 20, 55, 50, 100, 0, 50, 0, 90, 60, 70, 20, 30, 10, 30, 60, 60, 64, 3, 10, 0, 0, 0, 85, 0, 0, 1, 64, 0, 40},  /* BORDONE 8: the same with its octave */
 };
 
 /* the LFOs: RATE's free values (LFO_NFREE of them, 0.005 Hz .. 10 Hz), then its values on the grid, in MIDI clocks
@@ -935,7 +937,7 @@ static const char *const LEAD_PRESET_NAME[NLPRESET] = {
     "PULSE SINE", "PULSE SUB", "PULSE CUT", "GLITCH ECHO",
     "RAW SAW", "NOISE LEAD", "FM RAZOR", "MUTANT SIRN", "ACID BITE",
     "FLARE VOX", "FLARE BRS", "MUTANT WSL", "MUTANT SAW",
-    "ACID", "ACID SQ", "FUZZ", "MIN ORGAN", "SQR PULSE", "REED LOOP"};
+    "ACID", "ACID SQ", "FUZZ", "MIN ORGAN", "SQR PULSE", "REED LOOP", "PULSE ECHO"};
 static const uint8_t LEAD_PRESET[NLPRESET][23] = {
     /* WAVE CUT RESO MODE DET BRTH DRV GLD FENV VIB OCT   A   D   S   R TIME  FB MIX SPACE F.A F.D F.S F.R */
     {   24,  58,  40,  0,  40,   0,  32, 30,  55,  0,  3, 15, 70, 90, 50,   3, 51, 40,  70,  15,  70,  90,  50},   /* MOSS */
@@ -981,6 +983,7 @@ static const uint8_t LEAD_PRESET[NLPRESET][23] = {
     {   64,  64,  10,  0,  25,   0,  40,  0,  10, 30,  3,  2, 80,120, 20,   5, 72, 45,  50,   2,  80, 120,  20},   /* MIN ORGAN: a combo organ's square, vibrato, long echoes */
     {   72,  50,  30,  0,  10,   0,  50,  0,  40,  0,  3,  0, 40, 60, 12,   3, 70, 45,  40,   0,  30,  40,  12},   /* SQR PULSE: a short square, plucked */
     {  100,  46,  20,  0,  40,  40,  40,  0,  30, 20,  3, 10, 70,110, 30,   7, 78, 52,  60,  10,  70, 110,  30},   /* REED LOOP: a nasal reed in a dense echo */
+    {   96,  56,  20,  0,  20,   0,  36,  0,  30,  0,  3,  0, 50, 70, 20,   5, 92, 60,  60,   0,  50,  70,  20},   /* PULSE ECHO: a narrow pulse, its echoes piling up */
 };
 
 #define LP_ROW(i) ((i) < LP_CUSTOM ? (i) : (i) - 1u)   /* (SCINTILLA: PRESET's number to its row, CUSTOM skipped) */
@@ -1544,7 +1547,7 @@ static void value_text(int p, uint8_t x, char *b)
     case F_BMODEL: {
         static const char *const BM[BASS_NMODEL] = {"SINE", "TRIANGLE", "SQUARE", "SAW", "REESE", "SUB", "ORGAN", "FM",
                                                     "ACID", "ACID SQ", "FUZZ", "MIN BELL", "ORGAN PING",
-                                                 "MIN MARIMBA"};
+                                                 "MIN MARIMBA", "KALIMBA LOOP"};
         text_cat(b, BM[x % BASS_NMODEL]);
         break;
     }
@@ -1625,16 +1628,16 @@ static void value_text(int p, uint8_t x, char *b)
         static const char *const KITS[IK_NKIT] = {
             "GLITCH", "TR-808", "TR-909", "INDUST",
             "PULSE", "CR-78", "DUB", "8-BIT",
-            "MUTANT", "FLARE", "ACID", "FUZZ"
+            "MUTANT", "FLARE", "ACID", "FUZZ", "LEGNI", "TRIBALE"
         };
         text_cat(b, KITS[x % IK_NKIT]);
         break;
     }
     case F_IKPAT:
-        if (x >= 84u) {
+        if (x >= IKEDA_NPATS) {
             text_cat(b, "GEN RANDOM");
         } else {
-            static const char *const IKP[84] = {
+            static const char *const IKP[IKEDA_NPATS] = {
                 "DUB CALMO", "DATA IPNOT.", "DATA SCURO", "DATA ENERG.",
                 "AMB CALMO", "AMB IPNOT.", "AMB SCURO", "IND SCURO",
                 "IND ENERG.", "TRIP HOP", "POLIRITMO", "TEST PAT 1",
@@ -1656,9 +1659,10 @@ static void value_text(int p, uint8_t x, char *b)
                 "WIRE PULSE", "SEALED BAG",
                 "FLARE LAND", "FLARE IRON", "FLARE SKY", "FLARE CROWN",
                 "FLARE GAZE", "FLARE YOUTH",
-                "CUMBIA CLAS", "CUMBIA REBAJ", "CUMBIA DIGIT", "CHICHA PSYCH"
+                "CUMBIA CLAS", "CUMBIA REBAJ", "CUMBIA DIGIT", "CHICHA PSYCH",
+                "PULSAZIONE", "MOD 3+3+2", "TRIBALE 12/8", "TREDICI", "ADDITIVO", "MANI", "TAMBURI", "5 CONTRO 3"
             };
-            text_cat(b, IKP[x % 84u]);
+            text_cat(b, IKP[x % IKEDA_NPATS]);
         }
         break;
     case F_IKRAFF:
